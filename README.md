@@ -329,6 +329,14 @@ still requires compatible libmanette >= 0.2.4. If reusing a manually
 configured CMake cache with gamepads enabled, pass -DENABLE_GAMEPAD=OFF.
 The native GameController backend for GTK is not yet implemented.
 
+Native macOS GTK builds also default to USE_LIBDRM=OFF and USE_GBM=OFF.
+WebKit's existing dependencies disable its separate GPU process when GBM
+is off; this is not a blanket disable of WebGL or hardware acceleration.
+Other platforms retain their existing defaults. Explicitly enabling DRM
+or GBM still requires compatible libraries and device interfaces. For an
+older manually configured CMake cache, pass -DUSE_LIBDRM=OFF -DUSE_GBM=OFF.
+A native macOS graphics transport/backend replacement is not yet implemented.
+
 This still requires a working GTK/Quartz port of WebKit; Apple's system
 WebKit framework is not a substitute for WebKitGTK. Platform-specific
 dependency or build failures must be resolved in the WebKit fork rather
