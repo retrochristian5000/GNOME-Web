@@ -329,6 +329,20 @@ browser's linked libraries and WebKit subprocess paths before runtime
 testing. Update the submodule pin explicitly after validating a new
 WebKit commit. Flatpak manifests retain their existing dependency sources.
 
+### Legacy stylesheet compatibility
+
+The pinned WebKit fork adds the historical Mozilla property `-moz-opacity`
+as an alias of standard CSS `opacity`. It uses modern, non-inherited opacity
+semantics, not pre-Gecko-1.7 inheritance behavior. Normal CSS parsing,
+cascade and CSSOM handling apply; no page rewriting or script injection
+is involved. This is a fork-specific compatibility extension, not an
+additional CSS standard. Installed system WebKitGTK may not recognize it.
+
+The engine regression test is
+`LayoutTests/fast/css/legacy-moz-opacity.html` in WebKit. The change also
+affects CSS feature detection for this spelling. Use the pinned fork mode
+to test the implementation.
+
 ### Rebuilding Dependencies
 
 Newcomers should try to avoid bugs that require making changes in WebKit or
