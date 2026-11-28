@@ -205,6 +205,33 @@ This is dependency discovery support, not a complete macOS port. A compatible
 WebKitGTK build and all other required libraries and tools must still be
 available, and the normal Meson version checks remain in effect.
 
+### Native build helper
+
+From the GNOME Web source root, run:
+
+```sh
+./build.sh
+./build.sh --webkit-fork --test
+./build.sh --jobs 4 -- -Ddeveloper_mode=true
+```
+
+The default uses installed WebKitGTK. The explicit fork mode initializes
+the pinned submodule if necessary (which may require network access),
+builds it using CMake and Ninja, installs it into a private prefix under
+`_build/webkit/<commit>/install`, and configures GNOME Web against that prefix.
+The helper refuses to change an already checked-out WebKit revision or build
+a dirty WebKit checkout. It also refuses staged pin changes. For development
+with uncommitted WebKit changes, use the manual instructions below.
+
+Both modes use the existing Homebrew discovery helper on macOS and reuse
+their respective build directories under `_build`. Fork builds are separated
+by the full WebKit commit ID. The default is two parallel build jobs to limit
+memory pressure; use `--jobs N` to override it. Tests are opt-in with
+`--test`. Additional Meson options go after `--` in `-Dname=value` or
+`--option=value` form. Use manual configuration for cross builds.
+The script never installs system packages or GNOME Web, deletes build
+directories, advances dependency pins, or disables WebKit security features.
+
 ### Building with the pinned WebKit fork
 
 The optional Git submodule at `third-party/WebKit` tracks an exact commit of
