@@ -69,3 +69,9 @@ option('legacy-git',
   value: 'auto',
   description: 'Build optional libgit2 backend for Git repository compatibility'
 )
+
+option('webkit-fork-prefix',
+  type: 'string',
+  value: '',
+  description: 'Require WebKitGTK from this absolute installation prefix'
+)

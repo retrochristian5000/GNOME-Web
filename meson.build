@@ -214,8 +214,27 @@ else
   password_generator_dep = dependency('pwquality')
 endif
 sqlite3_dep = dependency('sqlite3', version: '>= 3.22')
-webkitgtk_dep = dependency('webkitgtk-6.0', version: webkitgtk_requirement)
-webkitgtk_web_extension_dep = dependency('webkitgtk-web-process-extension-6.0', version: webkitgtk_requirement)
+webkitgtk_dep = dependency('webkitgtk-6.0', version: webkitgtk_requirement, method: 'pkg-config')
+webkitgtk_web_extension_dep = dependency('webkitgtk-web-process-extension-6.0', version: webkitgtk_requirement, method: 'pkg-config')
+
+# Both interfaces must come from the same WebKitGTK installation.
+webkit_prefix = webkitgtk_dep.get_variable(pkgconfig: 'prefix')
+webkit_extension_prefix = webkitgtk_web_extension_dep.get_variable(pkgconfig: 'prefix')
+if webkit_prefix != webkit_extension_prefix or webkitgtk_dep.version() != webkitgtk_web_extension_dep.version()
+  error('WebKitGTK and its web process extension must come from the same installation and version')
+endif
+
+# A requested fork installation must not silently fall back to system WebKitGTK.
+webkit_fork_prefix = get_option('webkit-fork-prefix')
+if webkit_fork_prefix != ''
+  if not fs.is_absolute(webkit_fork_prefix)
+    error('webkit-fork-prefix must be an absolute WebKitGTK installation prefix')
+  endif
+  if webkit_prefix != webkit_fork_prefix
+    error('Requested WebKitGTK prefix @0@, but pkg-config selected @1@; check pkg_config_path and use a fresh build directory'.format(webkit_fork_prefix, webkit_prefix))
+  endif
+endif
+message('WebKitGTK installation: ' + webkit_prefix)
 
 if granite_dep.found()
   conf.set('USE_GRANITE', 1)

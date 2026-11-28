@@ -205,6 +205,49 @@ This is dependency discovery support, not a complete macOS port. A compatible
 WebKitGTK build and all other required libraries and tools must still be
 available, and the normal Meson version checks remain in effect.
 
+### Building with the pinned WebKit fork
+
+The optional Git submodule at `third-party/WebKit` tracks an exact commit of
+the project's WebKit fork. A normal Meson build does not initialize or build
+this large dependency; installed WebKitGTK remains supported.
+
+To opt in, run from the GNOME Web source root:
+
+```sh
+git submodule update --init -- third-party/WebKit
+webkit_prefix="$HOME/.local/opt/gnome-web-webkit"
+webkit_build="$HOME/.cache/gnome-web-webkit/build"
+cmake -S third-party/WebKit -B "$webkit_build" -G Ninja \
+  -DPORT=GTK -DUSE_GTK4=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_INSTALL_PREFIX="$webkit_prefix" -DCMAKE_INSTALL_LIBDIR=lib
+cmake --build "$webkit_build"
+cmake --install "$webkit_build"
+
+(
+  export PKG_CONFIG_PATH="$webkit_prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+  meson setup _build/webkit-fork -Dwebkit-fork-prefix="$webkit_prefix"
+  meson compile -C _build/webkit-fork
+  meson test -C _build/webkit-fork
+)
+```
+
+Install the WebKitGTK build prerequisites for the target platform first.
+On native macOS, use `sh build-aux/homebrew-env.sh` before the CMake and
+Meson commands where needed to expose existing Homebrew dependencies.
+This still requires a working GTK/Quartz port of WebKit; Apple's system
+WebKit framework is not a substitute for WebKitGTK. Platform-specific
+dependency or build failures must be resolved in the WebKit fork rather
+than bypassed by disabling security features.
+
+The prefix option checks the two WebKitGTK pkg-config interfaces for a
+consistent version and installation prefix. It does not prove binary
+provenance, runtime library resolution or sandbox availability. Use a
+dedicated prefix containing only the intended WebKit build, a fresh
+Meson build directory when changing providers, and inspect the installed
+browser's linked libraries and WebKit subprocess paths before runtime
+testing. Update the submodule pin explicitly after validating a new
+WebKit commit. Flatpak manifests retain their existing dependency sources.
+
 ### Rebuilding Dependencies
 
 Newcomers should try to avoid bugs that require making changes in WebKit or
