@@ -349,6 +349,12 @@ A native hyphenation replacement is not yet implemented. These defaults
 apply to fresh CMake configurations; manually reused caches retain their
 explicit settings.
 
+The GTK port also defaults to USE_LIBBACKTRACE=OFF on macOS. Darwin's
+existing backtrace(), backtrace_symbols() and dladdr() paths remain
+available without the optional libbacktrace symbolizer. Linux defaults
+are unchanged. An explicitly enabled libbacktrace build still requires
+the external library; use -DUSE_LIBBACKTRACE=OFF for an older cache.
+
 This still requires a working GTK/Quartz port of WebKit; Apple's system
 WebKit framework is not a substitute for WebKitGTK. Platform-specific
 dependency or build failures must be resolved in the WebKit fork rather
