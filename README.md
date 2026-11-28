@@ -337,6 +337,18 @@ or GBM still requires compatible libraries and device interfaces. For an
 older manually configured CMake cache, pass -DUSE_LIBDRM=OFF -DUSE_GBM=OFF.
 A native macOS graphics transport/backend replacement is not yet implemented.
 
+The macOS GTK baseline also defaults to USE_LIBHYPHEN=OFF,
+ENABLE_JOURNALD_LOG=OFF, USE_SYSPROF_CAPTURE=OFF and
+USE_SYSTEM_SYSPROF_CAPTURE=OFF. This removes optional automatic dictionary
+hyphenation and journald/Sysprof diagnostics dependencies, not ordinary
+text layout or all logging and tracing. Libhyphen itself is portable, but
+the GTK dictionary backend assumes Unix dictionary installation paths.
+Other GTK platforms retain their previous defaults. Explicit CMake values
+remain supported; system Sysprof requires USE_SYSPROF_CAPTURE=ON as before.
+A native hyphenation replacement is not yet implemented. These defaults
+apply to fresh CMake configurations; manually reused caches retain their
+explicit settings.
+
 This still requires a working GTK/Quartz port of WebKit; Apple's system
 WebKit framework is not a substitute for WebKitGTK. Platform-specific
 dependency or build failures must be resolved in the WebKit fork rather
