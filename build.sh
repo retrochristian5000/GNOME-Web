@@ -9,21 +9,25 @@ fail() {
 
 usage() {
     cat <<'USAGE'
-Usage: ./build.sh [--webkit-fork] [--jobs N] [--test] [-- MESON_OPTIONS...]
+Usage: ./build.sh [--webkit-fork] [--update|--no-update] [--jobs N] [--test] [-- MESON_OPTIONS...]
 
   --webkit-fork  Initialize and build the pinned WebKitGTK submodule.
   --jobs N       Limit parallel build jobs (default: 2).
   --test         Run GNOME Web tests after compilation.
+  --update       Require a successful Git source update before building.
+  --no-update    Skip Git source refresh (first fork build may still clone WebKit).
   --help         Show this help.
 
 By default, use installed WebKitGTK. This script is for native builds only.
 Build products stay under _build; no system packages or browser are installed.
+WHP_SOURCE_UPDATE=auto (default), 1 (required), or 0 (disabled).
 USAGE
 }
 
 provider=system
 jobs=2
 run_tests=no
+source_update=${WHP_SOURCE_UPDATE:-auto}
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --webkit-fork) provider=fork; shift ;;
@@ -32,11 +36,17 @@ while [ "$#" -gt 0 ]; do
             jobs=$2
             shift 2 ;;
         --test) run_tests=yes; shift ;;
+        --update) source_update=1; shift ;;
+        --no-update) source_update=0; shift ;;
         --help|-h) usage; exit 0 ;;
         --) shift; break ;;
         *) fail "Unknown argument: $1 (see --help)." ;;
     esac
 done
+case "$source_update" in
+    auto|0|1) ;;
+    *) fail 'WHP_SOURCE_UPDATE must be auto, 0 or 1.' ;;
+esac
 case "$jobs" in
     ''|*[!0-9]*) fail '--jobs requires a positive integer.' ;;
 esac
@@ -70,6 +80,24 @@ require_tools() {
         }
     done' sh "$@"
 }
+
+# Refresh before configuring tools or resolving the WebKit gitlink.
+if [ "$source_update" != 0 ]; then
+    before=$(run git rev-parse --verify HEAD 2>/dev/null || :)
+    run sh "$root/build-aux/update-source.sh" "$source_update" "$provider"
+    after=$(run git rev-parse --verify HEAD 2>/dev/null || :)
+    if [ "$before" != "$after" ]; then
+        printf 'Source updated; restarting with the refreshed build launcher.\n'
+        set -- -- "$@"
+        if [ "$run_tests" = yes ]; then
+            set -- --test "$@"
+        fi
+        if [ "$provider" = fork ]; then
+            set -- --webkit-fork "$@"
+        fi
+        exec sh "$root/build.sh" --no-update --jobs "$jobs" "$@"
+    fi
+fi
 
 require_tools meson ninja pkg-config
 webkit_prefix=

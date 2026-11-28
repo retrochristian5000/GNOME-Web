@@ -212,6 +212,8 @@ From the GNOME Web source root, run:
 ```sh
 ./build.sh
 ./build.sh --webkit-fork --test
+./build.sh --update --webkit-fork
+./build.sh --no-update
 ./build.sh --jobs 4 -- -Ddeveloper_mode=true
 ```
 
@@ -219,9 +221,30 @@ The default uses installed WebKitGTK. The explicit fork mode initializes
 the pinned submodule if necessary (which may require network access),
 builds it using CMake and Ninja, installs it into a private prefix under
 `_build/webkit/<commit>/install`, and configures GNOME Web against that prefix.
-The helper refuses to change an already checked-out WebKit revision or build
-a dirty WebKit checkout. It also refuses staged pin changes. For development
-with uncommitted WebKit changes, use the manual instructions below.
+The helper refuses to build a dirty WebKit checkout or a checkout that
+does not match the recorded pin. It also refuses staged pin changes.
+For development with uncommitted WebKit changes, use the manual
+instructions below.
+
+Before configuration, the launcher checks for Git updates by default
+(`WHP_SOURCE_UPDATE=auto`). A clean, attached GNOME Web checkout with a
+configured upstream is pulled using fast-forward-only integration, without
+recursive pulls or rebasing. The launcher then synchronizes and checks out
+the recorded WebKit pin if fork mode is selected or WebKit is already
+initialized. System-only builds do not download an unused WebKit checkout.
+If the parent commit changes, the refreshed launcher is run once with the
+same build options, without pulling again.
+
+Use `--update` or `WHP_SOURCE_UPDATE=1` to require a successful refresh;
+use `--no-update` or `WHP_SOURCE_UPDATE=0` to skip it. Automatic mode warns
+and continues on an unchanged, clean checkout after a failed pull, or
+skips updates when local changes, detached HEAD or a missing upstream
+prevent safe updates. An attached WebKit development branch is preserved.
+A failed submodule synchronization stops the build; review the checkout
+and reconcile it to the recorded pin before retrying. Disabling updates
+does not prohibit the initial WebKit clone in explicit fork mode, so it
+is not a general offline switch. The launcher never follows a submodule's
+remote branch tip or automatically stages a new gitlink.
 
 Both modes use the existing Homebrew discovery helper on macOS and reuse
 their respective build directories under `_build`. Fork builds are separated
@@ -230,7 +253,7 @@ memory pressure; use `--jobs N` to override it. Tests are opt-in with
 `--test`. Additional Meson options go after `--` in `-Dname=value` or
 `--option=value` form. Use manual configuration for cross builds.
 The script never installs system packages or GNOME Web, deletes build
-directories, advances dependency pins, or disables WebKit security features.
+directories, independently advances dependency pins, or disables WebKit security features.
 
 ### Building with the pinned WebKit fork
 
