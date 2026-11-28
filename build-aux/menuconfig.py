@@ -27,6 +27,7 @@ OPTIONS = (
     ('php-diagnostics', 'PHP diagnostics', FEATURE, 'inherit'),
     ('legacy-curl', 'Legacy libcurl backend', FEATURE, 'inherit'),
     ('legacy-git', 'Legacy libgit2 backend', FEATURE, 'inherit'),
+    ('prefix', 'GNOME Web installation prefix (empty = inherit)', None, ''),
 )
 
 
@@ -41,6 +42,8 @@ def validate(key, value):
         raise ValueError('Jobs must be an integer from 1 to 1024.')
     if key == 'ruffle-web-dir' and value and not Path(value).is_absolute():
         raise ValueError('Ruffle Web assets must use an absolute path.')
+    if key == 'prefix' and value and not Path(value).is_absolute():
+        raise ValueError('GNOME Web installation prefix must be an absolute path.')
     return value
 
 
@@ -81,7 +84,10 @@ def build_args(state, args, environment):
              if state[key] not in ('inherit', '')]
     if '--' in args:
         index = args.index('--')
-        return launcher + args[:index] + ['--'] + meson + args[index + 1:]
+        explicit = args[index + 1:]
+        if any(arg.startswith(('--prefix=', '-Dprefix=')) for arg in explicit):
+            meson = [arg for arg in meson if not arg.startswith('-Dprefix=')]
+        return launcher + args[:index] + ['--'] + meson + explicit
     return launcher + args + ['--'] + meson
 
 
@@ -109,7 +115,7 @@ def menu(path, state):
         if choices:
             print('Choices: ' + ', '.join(choices))
         value = input(f'{label} [{state[key]}]: ').strip()
-        if not value and key not in ('profile', 'ruffle-web-dir'):
+        if not value and key not in ('profile', 'ruffle-web-dir', 'prefix'):
             continue
         try:
             state[key] = validate(key, value)

@@ -276,7 +276,14 @@ manual pages, Ruffle, PHP diagnostics, libcurl and libgit2. Meson
 `inherit` leaves the cached value or project default alone; it does
 not reset an existing build directory. Empty profile and Ruffle asset
 path entries also inherit; use explicit Meson options to clear these.
-The WebKit installation prefix is controlled by the launcher, not the menu.
+The GNOME Web installation prefix is configurable using an absolute path,
+for example `/opt/vinroot`. It is passed to Meson as `-Dprefix=PATH`.
+An empty value inherits Meson's existing setting (normally `/usr/local`
+for a fresh native build). Explicit `--prefix=PATH` or `-Dprefix=PATH`
+arguments after the launcher's `--` override the saved value.
+Changing the prefix configures installation paths; it does not install
+GNOME Web automatically. The separate WebKit dependency installation
+prefix is controlled by the launcher, not the menu.
 The usual build step still performs dependency and API checks.
 
 ### Building with the pinned WebKit fork
