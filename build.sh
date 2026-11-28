@@ -9,11 +9,16 @@ fail() {
 
 usage() {
     cat <<'USAGE'
-Usage: ./build.sh [--webkit-fork] [--update|--no-update] [--jobs N] [--test] [-- MESON_OPTIONS...]
+Usage: ./build.sh [--webkit-fork|--system-webkit] [--update|--no-update]
+                  [--jobs N] [--test|--no-test] [-- MESON_OPTIONS...]
+       ./build.sh menuconfig
 
+  menuconfig     Edit and save local build settings without building.
   --webkit-fork  Initialize and build the pinned WebKitGTK submodule.
+  --system-webkit Use installed WebKitGTK instead of the fork.
   --jobs N       Limit parallel build jobs (default: 2).
   --test         Run GNOME Web tests after compilation.
+  --no-test      Skip post-build tests.
   --update       Require a successful Git source update before building.
   --no-update    Skip Git source refresh (first fork build may still clone WebKit).
   --help         Show this help.
@@ -24,6 +29,29 @@ WHP_SOURCE_UPDATE=auto (default), 1 (required), or 0 (disabled).
 USAGE
 }
 
+root=$(CDPATH= cd -P "$(dirname "$0")" && pwd -P)
+cd "$root"
+[ -f meson.build ] || fail 'GNOME Web source directory not found.'
+
+run() {
+    sh "$root/build-aux/homebrew-env.sh" "$@"
+}
+
+# Menu configuration is available before Git refresh or dependency discovery.
+case "${1:-}" in
+    menuconfig|--menuconfig)
+        [ "$#" -eq 1 ] || fail 'menuconfig takes no additional arguments.'
+        run python3 "$root/build-aux/menuconfig.py" menu
+        exit ;;
+    --help|-h) usage; exit 0 ;;
+esac
+
+# Saved settings are data, not shell code. Explicit CLI arguments come last.
+if [ "${EPHY_MENUCONFIG_APPLIED:-}" != 1 ] && [ -f "$root/_build/menuconfig.json" ]; then
+    run python3 "$root/build-aux/menuconfig.py" build "$@"
+    exit
+fi
+
 provider=system
 jobs=2
 run_tests=no
@@ -31,11 +59,13 @@ source_update=${WHP_SOURCE_UPDATE:-auto}
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --webkit-fork) provider=fork; shift ;;
+        --system-webkit) provider=system; shift ;;
         --jobs)
             [ "$#" -ge 2 ] || fail '--jobs requires a positive integer.'
             jobs=$2
             shift 2 ;;
         --test) run_tests=yes; shift ;;
+        --no-test) run_tests=no; shift ;;
         --update) source_update=1; shift ;;
         --no-update) source_update=0; shift ;;
         --help|-h) usage; exit 0 ;;
@@ -63,14 +93,6 @@ for arg in "$@"; do
         *) fail "Pass Meson options using the --option=value or -Dname=value form: $arg." ;;
     esac
 done
-
-root=$(CDPATH= cd -P "$(dirname "$0")" && pwd -P)
-cd "$root"
-[ -f meson.build ] || fail 'GNOME Web source directory not found.'
-
-run() {
-    sh "$root/build-aux/homebrew-env.sh" "$@"
-}
 
 require_tools() {
     run sh -c 'for tool do

@@ -255,6 +255,30 @@ memory pressure; use `--jobs N` to override it. Tests are opt-in with
 The script never installs system packages or GNOME Web, deletes build
 directories, independently advances dependency pins, or disables WebKit security features.
 
+### Interactive build configuration
+
+Run `./build.sh menuconfig` (or `./build.sh --menuconfig`) in a terminal.
+The numbered menu uses Python 3 from the normal native tool search path.
+No third-party Python modules are required. Opening it does not pull Git
+updates, initialize WebKit, configure Meson or compile anything.
+
+Choose a numbered setting, enter a value, and press `s` to save and exit
+or `q` to discard changes. Settings are stored as local JSON in
+`_build/menuconfig.json` (not committed). Subsequent builds load them
+automatically. Explicit launcher arguments and Meson options override
+saved settings; `--system-webkit` and `--no-test` override saved fork
+and test selections. An explicitly set `WHP_SOURCE_UPDATE` also takes
+precedence over saved update preferences.
+
+The menu covers WebKitGTK provider, jobs, Git updates, post-build tests,
+developer mode, branding, application profile, unit tests, Granite,
+manual pages, Ruffle, PHP diagnostics, libcurl and libgit2. Meson
+`inherit` leaves the cached value or project default alone; it does
+not reset an existing build directory. Empty profile and Ruffle asset
+path entries also inherit; use explicit Meson options to clear these.
+The WebKit installation prefix is controlled by the launcher, not the menu.
+The usual build step still performs dependency and API checks.
+
 ### Building with the pinned WebKit fork
 
 The optional Git submodule at `third-party/WebKit` tracks an exact commit of
