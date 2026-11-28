@@ -320,6 +320,15 @@ before CMake's project() call. An explicit CMAKE_OSX_SYSROOT takes precedence
 over SDKROOT; otherwise the public macosx SDK is selected through xcrun.
 Check `xcrun --sdk macosx --show-sdk-path` if SDK discovery fails. The GTK
 port rejects iOS-family SDKs and Mac Catalyst variants.
+
+The GTK port defaults to disabled Gamepad API support on macOS, avoiding the
+Linux-oriented libmanette dependency. Other GTK platforms retain their
+previous default. WebXR is also disabled when gamepad support is off by the
+existing WebKit feature dependency. An explicitly enabled gamepad build
+still requires compatible libmanette >= 0.2.4. If reusing a manually
+configured CMake cache with gamepads enabled, pass -DENABLE_GAMEPAD=OFF.
+The native GameController backend for GTK is not yet implemented.
+
 This still requires a working GTK/Quartz port of WebKit; Apple's system
 WebKit framework is not a substitute for WebKitGTK. Platform-specific
 dependency or build failures must be resolved in the WebKit fork rather
