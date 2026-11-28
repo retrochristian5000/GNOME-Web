@@ -315,6 +315,11 @@ cmake --install "$webkit_build"
 Install the WebKitGTK build prerequisites for the target platform first.
 On native macOS, use `sh build-aux/homebrew-env.sh` before the CMake and
 Meson commands where needed to expose existing Homebrew dependencies.
+For native macOS GTK builds, the pinned WebKit fork resolves the macOS SDK
+before CMake's project() call. An explicit CMAKE_OSX_SYSROOT takes precedence
+over SDKROOT; otherwise the public macosx SDK is selected through xcrun.
+Check `xcrun --sdk macosx --show-sdk-path` if SDK discovery fails. The GTK
+port rejects iOS-family SDKs and Mac Catalyst variants.
 This still requires a working GTK/Quartz port of WebKit; Apple's system
 WebKit framework is not a substitute for WebKitGTK. Platform-specific
 dependency or build failures must be resolved in the WebKit fork rather
