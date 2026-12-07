@@ -4,6 +4,7 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
 import tempfile
 import unittest
@@ -77,6 +78,33 @@ class CxxSeedTests(unittest.TestCase):
             self.assertEqual(display, str(driver))
             ok, detail = seed.probe(words, self.root, "objcxx")
             self.assertTrue(ok, detail)
+
+    def test_shell_entry_points(self):
+        # Exercise the real shell launchers without needing Apple frameworks.
+        python = self.compiler("python3",
+                               "assert sys.argv[1].endswith('cc-seed.py')\n"
+                               "print(sys.argv[2])\n"
+                               "raise SystemExit(0)")
+        env = self.env.copy()
+        env["PATH"] = str(python.parent) + os.pathsep + os.defpath
+        shell = shutil.which("sh", path=os.defpath)
+        cases = (("cxx.sh", (), "--cxx"),
+                 ("objcxx.sh", (), "--objcxx"),
+                 ("cxx.sh", ("--objcxx",), "--objcxx"))
+        for script, args, expected in cases:
+            with self.subTest(script=script, args=args):
+                result = subprocess.run(
+                    [shell, str(SEED.with_name(script)), *args],
+                    env=env, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected)
+
+    def test_objcpp_seed_rejects_extra_arguments(self):
+        shell = shutil.which("sh", path=os.defpath)
+        result = subprocess.run(
+            [shell, str(SEED.with_name("objcxx.sh")), "--invalid"],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
 
     def test_explicit_objcpp_has_precedence(self):
         self.env["OBJCXX"] = "custom-clang++"

@@ -155,13 +155,16 @@ if [ "$seed_cc" = yes ]; then
             printf 'Warning: optional C++ seed failed; continuing.\n' >&2
         fi
     fi
-    if [ "$(uname -s)" = Darwin ] && [ -z "${OBJCXX:-}" ]; then
-        if selected_objcpp=$(run sh "$root/build-aux/cxx.sh" --objcxx); then
+    # Objective-C++ has its own environment and .mm compiler/linker probe.
+    if [ "$(uname -s)" = Darwin ]; then
+        if selected_objcpp=$(run sh "$root/build-aux/objcxx.sh"); then
             OBJCXX=$selected_objcpp
             export OBJCXX
             printf 'Objective-C++ compiler: %s\n' "$OBJCXX"
+        elif [ -n "${OBJCXX:-}" ]; then
+            fail 'Explicit Objective-C++ compiler seed failed.'
         else
-            printf 'Warning: Objective-C++ seed failed; leaving selection to Meson.\n' >&2
+            printf 'Warning: optional Objective-C++ seed failed; leaving selection to Meson.\n' >&2
         fi
     fi
 else

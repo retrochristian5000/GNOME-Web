@@ -209,15 +209,25 @@ directly selected `CC`, and validates C++ standard-library linkage.
 The forked WebKit build requires a successful C++ seed; Darwin system
 builds try it without making C++ mandatory unless CXX is explicit.
 
-On Darwin, `cxx.sh --objcxx` additionally probes a real .mm source
-using Foundation and the C++ standard library, with `OBJCXXFLAGS`.
-The launcher exports a successfully probed OBJCXX only when the user
-has not already selected one. Meson still independently checks ARC
-support, and native files retain control over compiler selection.
-
 Run the seed independently with
 `sh build-aux/homebrew-env.sh sh build-aux/cxx.sh`.
-The compiler choices are included in the existing build cache key.
+
+### Native Objective-C++ compiler seed
+
+On Darwin, `build-aux/objcxx.sh` independently probes a real .mm source
+using Foundation and the C++ standard library, with `OBJCXXFLAGS`.
+It honors explicit OBJCXX (including wrappers); a failed explicit choice
+stops the build instead of silently selecting another compiler. Otherwise
+the selected CXX is a candidate, not proof of Objective-C++ support.
+A successful probe is exported as OBJCXX; if automatic discovery fails,
+Meson retains responsibility for optional Objective-C++ detection.
+Meson still independently checks ARC support, and native files retain
+control over compiler selection.
+
+Run the seed independently with
+`sh build-aux/homebrew-env.sh sh build-aux/objcxx.sh`.
+The older `cxx.sh --objcxx` invocation remains a compatibility alias.
+CXX and OBJCXX are independently included in the existing build cache key.
 
 ### Objective-C and Objective-C++ ARC
 
