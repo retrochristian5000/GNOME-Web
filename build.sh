@@ -204,8 +204,10 @@ printf 'Using pinned Meson %s (%s).\n' "$meson_version" "$meson_pin"
 # Isolate incompatible dependency caches; never delete existing builds.
 cache_key=$(run python3 "$root/build-aux/build-cache-key.py" "$@")
 printf 'Build environment cache key: %s\n' "$cache_key"
+app_cache_key=$(run python3 "$root/build-aux/build-cache-key.py" --application "$cache_key" "$@")
+printf 'GNOME Web configuration cache key: %s\n' "$app_cache_key"
 webkit_prefix=
-app_build="$root/_build/system/meson-$meson_pin/$cache_key"
+app_build="$root/_build/system/meson-$meson_pin/$app_cache_key"
 if [ "$provider" = fork ]; then
     require_tools git cmake
     module=third-party/WebKit
@@ -226,7 +228,7 @@ if [ "$provider" = fork ]; then
 
     webkit_build="$root/_build/webkit/$pin/$cache_key/build"
     webkit_prefix="$root/_build/webkit/$pin/$cache_key/install"
-    app_build="$root/_build/webkit-fork-$pin/meson-$meson_pin/$cache_key"
+    app_build="$root/_build/webkit-fork-$pin/meson-$meson_pin/$app_cache_key"
     printf 'Building WebKitGTK at %s\n' "$pin"
     run cmake -S "$root/$module" -B "$webkit_build" -G Ninja \
         -DPORT=GTK -DUSE_GTK4=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \

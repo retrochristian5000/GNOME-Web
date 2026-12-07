@@ -117,7 +117,7 @@ def line_menu(path, state):
         print('  Select a number to edit; s saves and exits; q discards and exits.')
         for number, (key, label, _, _) in enumerate(OPTIONS, 1):
             if number == 5:
-                print('\n  Meson options (inherit keeps Meson defaults or cached values)')
+                print('\n  Meson options (inherit uses the default for this configuration)')
             print(f'  {number:2}. {label}: {state[key] or "inherit"}')
         selection = input('Selection: ').strip().lower()
         if selection == 'q':

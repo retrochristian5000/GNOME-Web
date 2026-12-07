@@ -35,6 +35,11 @@ def cache_key(args=()):
         "MACOSX_DEPLOYMENT_TARGET", "CC", "CXX", "OBJC", "OBJCXX", "AR", "LD",
         "CFLAGS", "CXXFLAGS", "OBJCFLAGS", "OBJCXXFLAGS", "CPPFLAGS", "LDFLAGS",
         "CPATH", "LIBRARY_PATH", "C_INCLUDE_PATH", "CPLUS_INCLUDE_PATH",
+        "OBJC_INCLUDE_PATH", "COMPILER_PATH", "GCC_EXEC_PREFIX",
+        "CC_LD", "CXX_LD", "OBJC_LD", "OBJCXX_LD", "CPP_LD", "OBJCPP_LD",
+        "PKG_CONFIG", "CMAKE_GENERATOR", "CMAKE_GENERATOR_PLATFORM",
+        "CMAKE_GENERATOR_TOOLSET", "CMAKE_OSX_ARCHITECTURES", "CMAKE_OSX_SYSROOT",
+        "CMAKE_OSX_DEPLOYMENT_TARGET",
         "EPHY_HOMEBREW_PREFIX",
     )
     env = {name: os.environ.get(name) for name in names}
@@ -45,7 +50,9 @@ def cache_key(args=()):
             tools[name] = identity(path)
 
     # Include explicitly selected compiler executables and wrappers.
-    for variable in ("CC", "CXX", "OBJC", "OBJCXX"):
+    for variable in ("CC", "CXX", "OBJC", "OBJCXX", "AR", "LD",
+                     "CC_LD", "CXX_LD", "OBJC_LD", "OBJCXX_LD", "CPP_LD", "OBJCPP_LD",
+                     "PKG_CONFIG"):
         command = env[variable]
         if command:
             try:
@@ -95,9 +102,25 @@ def cache_key(args=()):
         if sdk_path:
             sdk = [identity(sdk_path), command_output("xcrun", "--show-sdk-version")]
 
-    data = [2, platform.system(), platform.machine(), sys.version, env, tools, kegs, metadata, sdk, native_files]
+    toolchain = env["CMAKE_TOOLCHAIN_FILE"]
+    toolchain_file = None
+    if toolchain and Path(toolchain).is_file():
+        toolchain_file = hashlib.sha256(Path(toolchain).read_bytes()).hexdigest()
+
+    data = [3, platform.system(), platform.machine(), sys.version, env, tools,
+            kegs, metadata, sdk, native_files, toolchain_file]
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
+def application_key(environment_key, args):
+    # Preserve order and duplicates: later arguments can override earlier
+    # arguments, and order inside compiler/linker flag lists is significant.
+    data = ["application-v1", environment_key, list(args)]
+    return hashlib.sha256(json.dumps(data, ensure_ascii=True).encode()).hexdigest()
+
+
 if __name__ == "__main__":
-    print(cache_key(sys.argv[1:]))
+    if len(sys.argv) >= 3 and sys.argv[1] == "--application":
+        print(application_key(sys.argv[2], sys.argv[3:]))
+    else:
+        print(cache_key(sys.argv[1:]))

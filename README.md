@@ -186,6 +186,20 @@ When a new cache is selected, specify any non-default Meson options again
 (or use saved menuconfig settings). Explicit caller environment paths retain
 precedence.
 
+### Flag-sensitive incremental builds
+
+The environment fingerprint includes compiler and linker selections,
+language-specific flags, relevant SDK/search paths, native file contents
+and the selected CMake toolchain file when readable. GNOME Web has a
+separate configuration fingerprint that includes the complete ordered
+Meson option list (including saved menuconfig settings). Changing or
+removing options such as `-Dobjcpp_args=...`, `-Dobjc-arc=enabled`,
+`-Dobjcpp-arc=disabled` or `-Db_lto=true` selects a different build
+directory; omitted options no longer inherit an unrelated previous
+configuration. Identical inputs reuse the same incremental build.
+Application-only options do not invalidate the WebKit environment
+cache. Old build directories are retained.
+
 ### Native C compiler seed
 
 The launcher uses `build-aux/cc.sh` before Meson configuration. The seed
@@ -390,12 +404,12 @@ precedence over saved update preferences.
 The menu covers WebKitGTK provider, jobs, Git updates, post-build tests,
 developer mode, branding, application profile, unit tests, Granite,
 manual pages, Ruffle, PHP diagnostics, libcurl and libgit2. Meson
-`inherit` leaves the cached value or project default alone; it does
+`inherit` omits the option from the configuration fingerprint; it does
 not reset an existing build directory. Empty profile and Ruffle asset
 path entries also inherit; use explicit Meson options to clear these.
 The GNOME Web installation prefix is configurable using an absolute path,
 for example `/opt/vinroot`. It is passed to Meson as `-Dprefix=PATH`.
-An empty value inherits Meson's existing setting (normally `/usr/local`
+An empty value uses the configuration's default setting (normally `/usr/local`
 for a fresh native build). Explicit `--prefix=PATH` or `-Dprefix=PATH`
 arguments after the launcher's `--` override the saved value.
 Changing the prefix configures installation paths; it does not install
