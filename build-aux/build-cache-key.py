@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import platform
 import shutil
+import shlex
 import subprocess
 import sys
 
@@ -27,7 +28,7 @@ def command_output(*args):
         return ""
 
 
-def cache_key():
+def cache_key(args=()):
     names = (
         "PATH", "PKG_CONFIG_PATH", "PKG_CONFIG_LIBDIR", "PKG_CONFIG_SYSROOT_DIR",
         "CMAKE_PREFIX_PATH", "CMAKE_TOOLCHAIN_FILE", "SDKROOT", "DEVELOPER_DIR",
@@ -42,6 +43,28 @@ def cache_key():
         path = shutil.which(name)
         if path:
             tools[name] = identity(path)
+
+    # Include explicitly selected compiler executables and wrappers.
+    for variable in ("CC", "CXX", "OBJC", "OBJCXX"):
+        command = env[variable]
+        if command:
+            try:
+                words = shlex.split(command)
+            except ValueError:
+                continue
+            for word in words:
+                if word.startswith("-"):
+                    continue
+                path = shutil.which(word)
+                if path:
+                    tools[variable + ":" + word] = identity(path)
+
+    native_files = {}
+    for arg in args:
+        if arg.startswith("--native-file="):
+            path = Path(arg.split("=", 1)[1])
+            if path.is_file():
+                native_files[str(path.resolve())] = hashlib.sha256(path.read_bytes()).hexdigest()
 
     prefix = env["EPHY_HOMEBREW_PREFIX"]
     kegs = {}
@@ -72,9 +95,9 @@ def cache_key():
         if sdk_path:
             sdk = [identity(sdk_path), command_output("xcrun", "--show-sdk-version")]
 
-    data = [1, platform.system(), platform.machine(), sys.version, env, tools, kegs, metadata, sdk]
+    data = [2, platform.system(), platform.machine(), sys.version, env, tools, kegs, metadata, sdk, native_files]
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
 if __name__ == "__main__":
-    print(cache_key())
+    print(cache_key(sys.argv[1:]))

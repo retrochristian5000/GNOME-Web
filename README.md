@@ -186,6 +186,21 @@ When a new cache is selected, specify any non-default Meson options again
 (or use saved menuconfig settings). Explicit caller environment paths retain
 precedence.
 
+### Native C compiler seed
+
+The launcher uses `build-aux/cc.sh` before Meson configuration. The seed
+honors an explicitly supplied `CC` (including compiler wrappers), or tries
+`cc`, the active Darwin toolchain's clang, then Clang/GCC candidates.
+A compiler must compile and link a small native C program with the supplied
+CFLAGS/CPPFLAGS/LDFLAGS; the output is never executed. No compiler is
+installed or downloaded. The selected compiler is exported to both Meson
+and the optional WebKit CMake build, and is included in the cache key.
+An explicit `--native-file=...` defers compiler selection to Meson.
+
+Run the seed independently with
+`sh build-aux/homebrew-env.sh sh build-aux/cc.sh`. Its stdout is the
+selected compiler command; diagnostics go to stderr.
+
 ### Objective-C and Objective-C++ ARC
 
 On Darwin, the `objc-arc` (.m) and `objcpp-arc` (.mm) Meson feature

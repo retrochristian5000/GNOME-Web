@@ -131,6 +131,21 @@ if [ "$source_update" != 0 ]; then
 fi
 
 require_tools git python3 ninja pkg-config
+
+# Native files may specify their own compiler; leave their selection to Meson.
+seed_cc=yes
+for arg in "$@"; do
+    case "$arg" in
+        --native-file=*) seed_cc=no ;;
+    esac
+done
+if [ "$seed_cc" = yes ]; then
+    CC=$(run sh "$root/build-aux/cc.sh") || fail 'C compiler seed failed.'
+    export CC
+    printf 'C compiler: %s\n' "$CC"
+else
+    printf 'C compiler: native file selection deferred to Meson.\n'
+fi
 meson_module=third-party/Meson
 meson_pin=$(run git rev-parse --verify "HEAD:$meson_module") || fail 'Cannot resolve the Meson submodule pin.'
 meson_staged=$(run git rev-parse --verify ":$meson_module") || fail 'Cannot resolve the staged Meson submodule pin.'
@@ -152,7 +167,7 @@ meson_version=$(run_meson --version) || fail 'Pinned Meson requires a working Py
 printf 'Using pinned Meson %s (%s).\n' "$meson_version" "$meson_pin"
 
 # Isolate incompatible dependency caches; never delete existing builds.
-cache_key=$(run python3 "$root/build-aux/build-cache-key.py")
+cache_key=$(run python3 "$root/build-aux/build-cache-key.py" "$@")
 printf 'Build environment cache key: %s\n' "$cache_key"
 webkit_prefix=
 app_build="$root/_build/system/meson-$meson_pin/$cache_key"

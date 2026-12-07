@@ -69,7 +69,7 @@ EPHY_HOMEBREW_FORMULAE='appstream blueprint-compiler cairo cmake curl desktop-fi
     gettext glib glib-networking gmp gobject-introspection gsettings-desktop-schemas
     gstreamer gtk4 gdk-pixbuf gcr iso-codes itstool json-glib libadwaita
     libarchive libgit2 libportal libproxy libsecret libsoup libxml2 libpwquality nettle ninja php
-    pkgconf python python@3.14 python@3.13 sqlite webkitgtk yelp-tools'
+    llvm gcc pkgconf python python@3.14 python@3.13 sqlite webkitgtk yelp-tools'
 for formula in $EPHY_HOMEBREW_FORMULAE; do
     root=$prefix/opt/$formula
     PATH=$(append_dir "$PATH" "$root/bin")
