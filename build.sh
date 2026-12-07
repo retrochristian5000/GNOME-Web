@@ -143,8 +143,29 @@ if [ "$seed_cc" = yes ]; then
     CC=$(run sh "$root/build-aux/cc.sh") || fail 'C compiler seed failed.'
     export CC
     printf 'C compiler: %s\n' "$CC"
+    # WebKit requires C++; the Darwin Objective-C++ backend is optional in auto mode.
+    if [ "$provider" = fork ] || [ -n "${CXX:-}" ] || [ "$(uname -s)" = Darwin ]; then
+        if selected_cxx=$(run sh "$root/build-aux/cxx.sh"); then
+            CXX=$selected_cxx
+            export CXX
+            printf 'C++ compiler: %s\n' "$CXX"
+        elif [ "$provider" = fork ] || [ -n "${CXX:-}" ]; then
+            fail 'C++ compiler seed failed.'
+        else
+            printf 'Warning: optional C++ seed failed; continuing.\n' >&2
+        fi
+    fi
+    if [ "$(uname -s)" = Darwin ] && [ -z "${OBJCXX:-}" ]; then
+        if selected_objcpp=$(run sh "$root/build-aux/cxx.sh" --objcxx); then
+            OBJCXX=$selected_objcpp
+            export OBJCXX
+            printf 'Objective-C++ compiler: %s\n' "$OBJCXX"
+        else
+            printf 'Warning: Objective-C++ seed failed; leaving selection to Meson.\n' >&2
+        fi
+    fi
 else
-    printf 'C compiler: native file selection deferred to Meson.\n'
+    printf 'Compiler selection deferred to Meson native file.\n'
 fi
 meson_module=third-party/Meson
 meson_pin=$(run git rev-parse --verify "HEAD:$meson_module") || fail 'Cannot resolve the Meson submodule pin.'
