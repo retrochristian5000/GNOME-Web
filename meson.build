@@ -204,6 +204,35 @@ if have_xdg_portal
 else
   add_languages('objc', native: false, required: true)
   desktop_dep = dependency('appleframeworks', modules: ['AppKit', 'Foundation'])
+
+  # Enable ARC only when the target compiler and Objective-C runtime support it.
+  # A compile/link probe also detects drivers that silently ignore the flag.
+  objc = meson.get_compiler('objc', native: false)
+  objc_arc_test = '''
+#ifndef __has_feature
+#define __has_feature(x) 0
+#endif
+#if !__has_feature(objc_arc)
+#error Objective-C ARC is not enabled
+#endif
+#import <Foundation/Foundation.h>
+
+int main(void)
+{
+  @autoreleasepool {
+    NSObject *object = [[NSObject alloc] init];
+    return object == nil;
+  }
+}
+'''
+  if objc.links(objc_arc_test, args: ['-fobjc-arc'],
+                dependencies: desktop_dep,
+                name: 'Objective-C automatic reference counting')
+    add_project_arguments('-fobjc-arc', language: 'objc', native: false)
+    message('Objective-C ARC: enabled')
+  else
+    message('Objective-C ARC: unavailable; retaining manual reference counting')
+  endif
 endif
 # Password generation needs a cryptographic RNG, not Linux password policy.
 use_native_password_generator = host_machine.system() == 'darwin'
