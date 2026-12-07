@@ -140,7 +140,12 @@ for arg in "$@"; do
     esac
 done
 if [ "$seed_cc" = yes ]; then
-    CC=$(run sh "$root/build-aux/cc.sh") || fail 'C compiler seed failed.'
+    # CLANG is an opt-in family selection; explicit CC still takes precedence.
+    if [ -z "${CC:-}" ] && [ -n "${CLANG:-}" ]; then
+        CC=$(run sh "$root/build-aux/clang.sh") || fail 'Clang compiler seed failed.'
+    else
+        CC=$(run sh "$root/build-aux/cc.sh") || fail 'C compiler seed failed.'
+    fi
     export CC
     printf 'C compiler: %s\n' "$CC"
     # WebKit requires C++; the Darwin Objective-C++ backend is optional in auto mode.

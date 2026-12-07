@@ -201,6 +201,23 @@ Run the seed independently with
 `sh build-aux/homebrew-env.sh sh build-aux/cc.sh`. Its stdout is the
 selected compiler command; diagnostics go to stderr.
 
+### Clang compiler-family seed
+
+`build-aux/clang.sh` discovers a working Clang C frontend independently
+of generic `cc.sh` selection. It checks the compiler-defined
+`__clang__` and `__clang_major__` macros in a native compile/link probe,
+rather than trusting the executable name or a version banner. Both
+Apple Clang and upstream LLVM Clang are supported. Discovery considers
+PATH, the active Darwin toolchain, Homebrew LLVM and numerically sorted
+versioned Clang executables. The output is never executed.
+
+Run `sh build-aux/homebrew-env.sh sh build-aux/clang.sh` to discover Clang,
+or set `CLANG=clang-24 ./build.sh` to require a particular Clang command
+when CC is unset. An explicit CC or Meson native file still takes
+precedence. The chosen driver is exported as CC and fingerprinted by
+the existing build cache. C++, Objective-C and Objective-C++ retain
+their independent seeds; ARC is still checked by Meson.
+
 ### Native C++ compiler seed
 
 `build-aux/cxx.sh` shares the C seed's discovery and compile/link logic.
