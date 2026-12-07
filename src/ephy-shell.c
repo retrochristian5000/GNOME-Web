@@ -79,7 +79,7 @@ struct _EphyShell {
   gboolean checking_modified_forms;
   int num_windows_with_modified_forms;
 
-#if USE_GRANITE
+#ifdef USE_GRANITE
   GtkStyleProvider *style_provider;
 #endif
 
@@ -627,7 +627,7 @@ ephy_shell_startup (GApplication *application)
 
   G_APPLICATION_CLASS (ephy_shell_parent_class)->startup (application);
 
-#if USE_GRANITE
+#ifdef USE_GRANITE
   if (is_desktop_pantheon ()) {
     /* If we are under Pantheon set the icon-theme and cursor-theme accordingly. */
     GtkSettings *settings = gtk_settings_get_default ();
@@ -1108,7 +1108,7 @@ ephy_shell_dispose (GObject *object)
 
   g_clear_slist (&shell->open_uris_idle_ids, remove_open_uris_idle_cb);
 
-#if USE_GRANITE
+#ifdef USE_GRANITE
   g_clear_object (&shell->style_provider);
 #endif
 

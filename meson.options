@@ -75,3 +75,9 @@ option('webkit-fork-prefix',
   value: '',
   description: 'Require WebKitGTK from this absolute installation prefix'
 )
+
+option('objc-arc',
+  type: 'feature',
+  value: 'auto',
+  description: 'Enable automatic reference counting for the native Darwin Objective-C backend'
+)

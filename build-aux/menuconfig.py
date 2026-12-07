@@ -28,6 +28,7 @@ OPTIONS = (
     ('legacy-curl', 'Legacy libcurl backend', FEATURE, 'inherit'),
     ('legacy-git', 'Legacy libgit2 backend', FEATURE, 'inherit'),
     ('prefix', 'GNOME Web installation prefix (empty = inherit)', None, ''),
+    ('objc-arc', 'Objective-C automatic reference counting (Darwin)', FEATURE, 'inherit'),
 )
 
 
@@ -85,8 +86,16 @@ def build_args(state, args, environment):
     if '--' in args:
         index = args.index('--')
         explicit = args[index + 1:]
-        if any(arg.startswith(('--prefix=', '-Dprefix=')) for arg in explicit):
-            meson = [arg for arg in meson if not arg.startswith('-Dprefix=')]
+        # Avoid duplicate definitions and let explicit flags override saved settings.
+        def option_key(arg):
+            if arg.startswith('-D') and '=' in arg:
+                return arg[2:].split('=', 1)[0]
+            if arg.startswith('--') and '=' in arg:
+                return arg[2:].split('=', 1)[0].replace('-', '_')
+            return None
+
+        explicit_keys = {option_key(arg) for arg in explicit}
+        meson = [arg for arg in meson if option_key(arg) not in explicit_keys]
         return launcher + args[:index] + ['--'] + meson + explicit
     return launcher + args + ['--'] + meson
 

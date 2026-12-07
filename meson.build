@@ -199,7 +199,12 @@ endif
 # XDG portals require a desktop portal service, not just the client library.
 have_xdg_portal = host_machine.system() != 'darwin'
 conf.set10('HAVE_XDG_PORTAL', have_xdg_portal)
+objc_arc_option = get_option('objc-arc')
+have_objc_arc = false
 if have_xdg_portal
+  if objc_arc_option.enabled()
+    error('Objective-C ARC requires the native Darwin backend')
+  endif
   desktop_dep = dependency('libportal-gtk4', version: '>= 0.6')
 else
   add_languages('objc', native: false, required: true)
@@ -225,15 +230,26 @@ int main(void)
   }
 }
 '''
-  if objc.links(objc_arc_test, args: ['-fobjc-arc'],
-                dependencies: desktop_dep,
-                name: 'Objective-C automatic reference counting')
-    add_project_arguments('-fobjc-arc', language: 'objc', native: false)
-    message('Objective-C ARC: enabled')
-  else
-    message('Objective-C ARC: unavailable; retaining manual reference counting')
+  if objc_arc_option.allowed()
+    have_objc_arc = objc.links(objc_arc_test, args: ['-fobjc-arc'],
+                             dependencies: desktop_dep,
+                             name: 'Objective-C automatic reference counting')
   endif
+  if have_objc_arc
+    add_project_arguments('-fobjc-arc', language: 'objc', native: false)
+  elif objc_arc_option.enabled()
+    error('Objective-C ARC was required but the target compiler/runtime probe failed')
+  elif objc_arc_option.disabled() and objc.has_argument('-fno-objc-arc')
+    add_project_arguments('-fno-objc-arc', language: 'objc', native: false)
+  endif
+  objc_warning_flags = objc.get_supported_arguments([
+    '-Werror=implicit-function-declaration',
+    '-Wno-unused-parameter',
+    '-Wno-missing-field-initializers',
+  ])
+  add_project_arguments(objc_warning_flags, language: 'objc', native: false)
 endif
+conf.set10('EPHY_OBJC_ARC', have_objc_arc)
 # Password generation needs a cryptographic RNG, not Linux password policy.
 use_native_password_generator = host_machine.system() == 'darwin'
 conf.set10('USE_NATIVE_PASSWORD_GENERATOR', use_native_password_generator)
@@ -365,7 +381,22 @@ cflags = cc.get_supported_arguments(['-Werror=declaration-after-statement',
                                      '-Wno-missing-field-initializers',
                                      '-Wno-unused-parameter'])
 add_project_arguments(cflags,
-                      language: 'c')
+                      language: 'c', native: false)
+
+summary({
+  'Objective-C ARC requested': objc_arc_option,
+  'Objective-C ARC active': have_objc_arc,
+  'C project flags': cflags,
+  'Developer mode': developer_mode,
+  'Tech Preview': tech_preview,
+  'Unit tests': get_option('unit_tests').allowed(),
+  'Granite integration': granite_dep.found(),
+  'Legacy libcurl': legacy_curl_dep.found(),
+  'Legacy libgit2': legacy_git_dep.found(),
+  'Ruffle Desktop support': ruffle_option.allowed(),
+  'Ruffle Web support': have_ruffle_web,
+  'PHP diagnostics installed': php_diagnostics.allowed(),
+}, section: 'Effective GNOME Web configuration', bool_yn: true)
 
 subdir('data')
 subdir('help')

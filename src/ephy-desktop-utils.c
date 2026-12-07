@@ -29,7 +29,7 @@
 gboolean
 is_desktop_pantheon (void)
 {
-#if USE_GRANITE
+#ifdef USE_GRANITE
   const gchar *xdg_current_desktop = g_getenv ("XDG_CURRENT_DESKTOP");
 
   if (!xdg_current_desktop)

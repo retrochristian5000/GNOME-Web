@@ -5,6 +5,15 @@
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 
+/* Check the real translation unit, not just Meson's configure-time probe.
+ * A conflicting user/compiler-wrapper flag must not silently change ownership. */
+#ifndef __has_feature
+#define __has_feature(x) 0
+#endif
+#if __has_feature(objc_arc) != EPHY_OBJC_ARC
+#error Objective-C ARC mode differs from the configured EPHY_OBJC_ARC value
+#endif
+
 gboolean
 ephy_desktop_open_uri (const char       *uri,
                        gboolean          reveal,
