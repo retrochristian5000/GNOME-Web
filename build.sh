@@ -20,10 +20,11 @@ Usage: ./build.sh [--webkit-fork|--system-webkit] [--update|--no-update]
   --test         Run GNOME Web tests after compilation.
   --no-test      Skip post-build tests.
   --update       Require a successful Git source update before building.
-  --no-update    Skip Git source refresh (first fork build may still clone WebKit).
+  --no-update    Skip Git source refresh (missing pinned submodules may still clone).
   --help         Show this help.
 
-By default, use installed WebKitGTK. This script is for native builds only.
+By default, use installed WebKitGTK and the pinned Meson fork (Python 3.10+).
+This script is for native builds only.
 Build products stay under _build; no system packages or browser are installed.
 WHP_SOURCE_UPDATE=auto (default), 1 (required), or 0 (disabled).
 USAGE
@@ -33,8 +34,16 @@ root=$(CDPATH= cd -P "$(dirname "$0")" && pwd -P)
 cd "$root"
 [ -f meson.build ] || fail 'GNOME Web source directory not found.'
 
+# Resolve Homebrew once per build rather than once per Git/Meson/CMake command.
+case "${1:-}" in
+    --help|-h) usage; exit 0 ;;
+esac
+if [ "${EPHY_BUILD_ENV_READY:-}" != 1 ]; then
+    exec sh "$root/build-aux/homebrew-env.sh" env EPHY_BUILD_ENV_READY=1 sh "$root/build.sh" "$@"
+fi
+
 run() {
-    sh "$root/build-aux/homebrew-env.sh" "$@"
+    "$@"
 }
 
 # Menu configuration is available before Git refresh or dependency discovery.
@@ -121,9 +130,32 @@ if [ "$source_update" != 0 ]; then
     fi
 fi
 
-require_tools meson ninja pkg-config
+require_tools git python3 ninja pkg-config
+meson_module=third-party/Meson
+meson_pin=$(run git rev-parse --verify "HEAD:$meson_module") || fail 'Cannot resolve the Meson submodule pin.'
+meson_staged=$(run git rev-parse --verify ":$meson_module") || fail 'Cannot resolve the staged Meson submodule pin.'
+[ "$meson_pin" = "$meson_staged" ] || fail 'Meson submodule pin has staged changes.'
+if [ ! -e "$meson_module/.git" ]; then
+    printf 'Initializing pinned Meson submodule (network access may be required).\n'
+    run git submodule update --init --checkout -- "$meson_module"
+fi
+[ -e "$meson_module/.git" ] && [ -f "$meson_module/meson.py" ] || fail 'Meson checkout is incomplete.'
+meson_actual=$(run git -C "$meson_module" rev-parse --verify HEAD)
+[ "$meson_actual" = "$meson_pin" ] || fail 'Meson checkout differs from the pinned commit.'
+meson_dirty=$(run git -C "$meson_module" status --porcelain --untracked-files=normal)
+[ -z "$meson_dirty" ] || fail 'Meson checkout has local changes; use a clean pinned checkout or build manually.'
+meson_entry="$root/$meson_module/meson.py"
+run_meson() {
+    run python3 "$meson_entry" "$@"
+}
+meson_version=$(run_meson --version) || fail 'Pinned Meson requires a working Python 3.10+.'
+printf 'Using pinned Meson %s (%s).\n' "$meson_version" "$meson_pin"
+
+# Isolate incompatible dependency caches; never delete existing builds.
+cache_key=$(run python3 "$root/build-aux/build-cache-key.py")
+printf 'Build environment cache key: %s\n' "$cache_key"
 webkit_prefix=
-app_build="$root/_build/system"
+app_build="$root/_build/system/meson-$meson_pin/$cache_key"
 if [ "$provider" = fork ]; then
     require_tools git cmake
     module=third-party/WebKit
@@ -142,9 +174,9 @@ if [ "$provider" = fork ]; then
     [ -z "$dirty" ] ||
         fail 'WebKit checkout has local changes; use a clean pinned checkout or build it manually.'
 
-    webkit_build="$root/_build/webkit/$pin/build"
-    webkit_prefix="$root/_build/webkit/$pin/install"
-    app_build="$root/_build/webkit-fork-$pin"
+    webkit_build="$root/_build/webkit/$pin/$cache_key/build"
+    webkit_prefix="$root/_build/webkit/$pin/$cache_key/install"
+    app_build="$root/_build/webkit-fork-$pin/meson-$meson_pin/$cache_key"
     printf 'Building WebKitGTK at %s\n' "$pin"
     run cmake -S "$root/$module" -B "$webkit_build" -G Ninja \
         -DPORT=GTK -DUSE_GTK4=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -157,14 +189,14 @@ fi
 
 printf 'Configuring GNOME Web (%s WebKitGTK).\n' "$provider"
 if [ -f "$app_build/meson-private/coredata.dat" ]; then
-    run meson setup --reconfigure "$app_build" "$root" "$@" \
+    run_meson setup --reconfigure "$app_build" "$root" "$@" \
         "-Dwebkit-fork-prefix=$webkit_prefix"
 else
-    run meson setup "$app_build" "$root" "$@" \
+    run_meson setup "$app_build" "$root" "$@" \
         "-Dwebkit-fork-prefix=$webkit_prefix"
 fi
-run meson compile -C "$app_build" -j "$jobs"
+run_meson compile -C "$app_build" -j "$jobs"
 if [ "$run_tests" = yes ]; then
-    run meson test -C "$app_build" --num-processes "$jobs" --print-errorlogs
+    run_meson test -C "$app_build" --num-processes "$jobs" --print-errorlogs
 fi
 printf 'GNOME Web build completed: %s\n' "$app_build"

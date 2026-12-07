@@ -168,6 +168,24 @@ $ sudo apt install $(apt-file search --package-only hogweed)
 In other distributions, you must research each dependency to determine which
 package provides the required pkg-config file.
 
+### Pinned Meson and native build caches
+
+The native `./build.sh` launcher always invokes the recorded Meson fork via
+`python3 third-party/Meson/meson.py` (Python 3.10+). It initializes a missing
+checkout, verifies the recorded gitlink and rejects staged pin changes or a
+dirty/mismatched checkout. No installed Meson is required. Manual Meson
+commands elsewhere in this document remain supported.
+
+The launcher resolves Homebrew once per invocation and fingerprints the native
+tool and dependency environment, including Homebrew opt targets and pkg-config
+metadata. Meson build directories include the Meson commit and environment key;
+WebKit build/install directories include its commit and environment key.
+Changed inputs use fresh caches instead of reusing stale compiler or library
+paths. Existing build directories and global Homebrew caches are not deleted.
+When a new cache is selected, specify any non-default Meson options again
+(or use saved menuconfig settings). Explicit caller environment paths retain
+precedence.
+
 ### Homebrew discovery on macOS
 
 For a native macOS build, an optional environment helper makes existing Homebrew
@@ -220,7 +238,7 @@ From the GNOME Web source root, run:
 The default uses installed WebKitGTK. The explicit fork mode initializes
 the pinned submodule if necessary (which may require network access),
 builds it using CMake and Ninja, installs it into a private prefix under
-`_build/webkit/<commit>/install`, and configures GNOME Web against that prefix.
+`_build/webkit/<commit>/<environment-key>/install`, and configures GNOME Web against that prefix.
 The helper refuses to build a dirty WebKit checkout or a checkout that
 does not match the recorded pin. It also refuses staged pin changes.
 For development with uncommitted WebKit changes, use the manual
@@ -239,10 +257,10 @@ Use `--update` or `WHP_SOURCE_UPDATE=1` to require a successful refresh;
 use `--no-update` or `WHP_SOURCE_UPDATE=0` to skip it. Automatic mode warns
 and continues on an unchanged, clean checkout after a failed pull, or
 skips updates when local changes, detached HEAD or a missing upstream
-prevent safe updates. An attached WebKit development branch is preserved.
+prevent safe updates. Attached Meson and WebKit development branches are preserved.
 A failed submodule synchronization stops the build; review the checkout
 and reconcile it to the recorded pin before retrying. Disabling updates
-does not prohibit the initial WebKit clone in explicit fork mode, so it
+does not prohibit initializing missing pinned Meson or optional WebKit checkouts, so it
 is not a general offline switch. The launcher never follows a submodule's
 remote branch tip or automatically stages a new gitlink.
 

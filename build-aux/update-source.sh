@@ -4,7 +4,6 @@ set -eu
 
 mode=$1
 provider=$2
-module=third-party/WebKit
 
 skip() {
     if [ "$mode" = 1 ]; then
@@ -29,10 +28,12 @@ git rev-parse --verify '@{upstream}' >/dev/null 2>&1 || skip 'No configured upst
 status=$(git status --porcelain --ignore-submodules=none --untracked-files=normal) || fail 'Cannot inspect GNOME Web working tree.'
 [ -z "$status" ] || skip 'GNOME Web has local changes or a mismatched submodule'
 
-# Preserve attached WebKit development branches, even when currently clean.
-if [ -e "$module/.git" ] && git -C "$module" symbolic-ref -q HEAD >/dev/null; then
-    skip 'WebKit is on a local branch; detach at the recorded pin manually to enable updates'
-fi
+# Preserve attached development branches, even when currently clean.
+for module in third-party/Meson third-party/WebKit; do
+    if [ -e "$module/.git" ] && git -C "$module" symbolic-ref -q HEAD >/dev/null; then
+        skip "$module is on a local branch; detach at the recorded pin manually to enable updates"
+    fi
+done
 
 before=$(git rev-parse --verify HEAD)
 printf 'Checking GNOME Web upstream for updates.\n'
@@ -44,20 +45,23 @@ if ! git -c merge.autostash=false -c rebase.autoStash=false pull --ff-only --no-
     skip 'Fast-forward pull failed'
 fi
 
-# Keep the large optional WebKit checkout lazy for system-only builds.
-if [ "$provider" = fork ] || [ -e "$module/.git" ]; then
-    pin=$(git rev-parse --verify "HEAD:$module") || fail 'Cannot resolve WebKit pin after pull.'
-    staged=$(git rev-parse --verify ":$module") || fail 'Cannot resolve staged WebKit pin after pull.'
-    [ "$pin" = "$staged" ] || fail 'WebKit pin changed in the index during update.'
+# Meson is required by the launcher; keep the large optional WebKit checkout lazy.
+for module in third-party/Meson third-party/WebKit; do
+    if [ "$module" = third-party/WebKit ] && [ "$provider" != fork ] && [ ! -e "$module/.git" ]; then
+        continue
+    fi
+    pin=$(git rev-parse --verify "HEAD:$module") || fail "Cannot resolve $module pin after pull."
+    staged=$(git rev-parse --verify ":$module") || fail "Cannot resolve staged $module pin after pull."
+    [ "$pin" = "$staged" ] || fail "$module pin changed in the index during update."
     if [ -e "$module/.git" ]; then
-        status=$(git -C "$module" status --porcelain --ignore-submodules=none --untracked-files=normal) || fail 'Cannot inspect WebKit working tree.'
-        [ -z "$status" ] || fail 'WebKit has local changes; refusing to update.'
+        status=$(git -C "$module" status --porcelain --ignore-submodules=none --untracked-files=normal) || fail "Cannot inspect $module working tree."
+        [ -z "$status" ] || fail "$module has local changes; refusing to update."
         if git -C "$module" symbolic-ref -q HEAD >/dev/null; then
-            fail 'WebKit is on a local branch; refusing to detach it.'
+            fail "$module is on a local branch; refusing to detach it."
         fi
     fi
     git submodule sync --recursive -- "$module"
     git submodule update --init --checkout -- "$module"
     actual=$(git -C "$module" rev-parse --verify HEAD)
-    [ "$actual" = "$pin" ] || fail 'WebKit checkout does not match the recorded pin.'
-fi
+    [ "$actual" = "$pin" ] || fail "$module checkout does not match the recorded pin."
+done
