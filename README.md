@@ -276,8 +276,14 @@ directories, independently advances dependency pins, or disables WebKit security
 ### Interactive build configuration
 
 Run `./build.sh menuconfig` (or `./build.sh --menuconfig`) in a terminal.
-The numbered menu uses Python 3 from the normal native tool search path.
-No third-party Python modules are required. Opening it does not pull Git
+The full-screen menu uses Python 3 and its standard-library curses module.
+Use Up/Down to select an option, Left/Right to change a choice, or Enter to
+edit a text or numeric field. In text fields, Left/Right and Home/End move the
+cursor, Backspace/Delete remove characters, Ctrl-U clears the field, Enter
+applies the edit and Esc cancels it. Home/End and Page Up/Down also navigate
+the options list. Press s to save and exit, or q/Esc to discard changes.
+Terminals without curses fall back to the numbered menu (with readline
+editing when available). No third-party Python modules are required. Opening it does not pull Git
 updates, initialize WebKit, configure Meson or compile anything.
 
 Choose a numbered setting, enter a value, and press `s` to save and exit

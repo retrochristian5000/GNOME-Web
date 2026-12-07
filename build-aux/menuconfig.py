@@ -7,6 +7,11 @@ from pathlib import Path
 import sys
 import tempfile
 
+try:
+    import curses
+except ImportError:
+    curses = None
+
 FEATURE = ('inherit', 'auto', 'enabled', 'disabled')
 BOOLEAN = ('inherit', 'true', 'false')
 # key, label, allowed choices (None means free text), default
@@ -100,9 +105,12 @@ def build_args(state, args, environment):
     return launcher + args + ['--'] + meson
 
 
-def menu(path, state):
-    if not sys.stdin.isatty() or not sys.stdout.isatty():
-        raise ValueError('menuconfig requires an interactive terminal.')
+def line_menu(path, state):
+    # Retain a numbered fallback for terminals without curses/terminfo.
+    try:
+        import readline  # Enables editing in input() on supported Python builds.
+    except ImportError:
+        pass
     while True:
         print('\nGNOME Web build configuration')
         print('  Select a number to edit; s saves and exits; q discards and exits.')
@@ -130,6 +138,171 @@ def menu(path, state):
             state[key] = validate(key, value)
         except ValueError as error:
             print(error)
+
+
+
+def draw_line(screen, row, text, attr=0, column=0):
+    height, width = screen.getmaxyx()
+    if row < 0 or row >= height or column < 0 or column >= width - 1:
+        return
+    try:
+        screen.addnstr(row, column, text, width - column - 1, attr)
+    except curses.error:
+        # A terminal resize or a wide Unicode character can reach the edge.
+        pass
+
+
+def cursor_visibility(visible):
+    try:
+        curses.curs_set(visible)
+    except curses.error:
+        pass
+
+
+def edit_text(screen, label, original, setting):
+    """Edit a local draft; Escape leaves the stored setting unchanged."""
+    chars = list(original)
+    cursor = len(chars)
+    status = ''
+    cursor_visibility(1)
+    try:
+        while True:
+            screen.erase()
+            height, width = screen.getmaxyx()
+            draw_line(screen, 0, label, curses.A_BOLD)
+            draw_line(screen, 1, 'Enter: apply   Esc: cancel   Ctrl-U: clear')
+            draw_line(screen, 2, 'Left/Right, Home/End, Backspace/Delete')
+            # Keep the insertion point visible, including in narrow terminals.
+            # Use a conservative two cells per code point for wide characters.
+            available = max(1, (width - 5) // 2)
+            start = max(0, cursor - available + 1)
+            draw_line(screen, 4, '> ' + ''.join(chars[start:start + available]))
+            draw_line(screen, 6, status, curses.A_BOLD)
+            if height > 4 and width > 3:
+                try:
+                    # getyx after drawing the prefix gives the actual cell width.
+                    screen.move(4, 2)
+                    before = ''.join(chars[start:cursor])
+                    if before:
+                        screen.addstr(before)
+                except curses.error:
+                    pass
+            screen.refresh()
+            key = screen.get_wch()
+            if key == curses.KEY_RESIZE:
+                continue
+            if key == '\x1b':
+                return original
+            if key in ('\n', '\r', curses.KEY_ENTER):
+                try:
+                    return validate(setting, ''.join(chars))
+                except ValueError as error:
+                    status = str(error)
+                    continue
+            if key == curses.KEY_LEFT:
+                cursor = max(0, cursor - 1)
+            elif key == curses.KEY_RIGHT:
+                cursor = min(len(chars), cursor + 1)
+            elif key in (curses.KEY_HOME, '\x01'):
+                cursor = 0
+            elif key in (curses.KEY_END, '\x05'):
+                cursor = len(chars)
+            elif key in (curses.KEY_BACKSPACE, '\b', '\x7f'):
+                if cursor:
+                    del chars[cursor - 1]
+                    cursor -= 1
+            elif key == curses.KEY_DC:
+                if cursor < len(chars):
+                    del chars[cursor]
+            elif key == '\x15':
+                chars.clear()
+                cursor = 0
+            elif isinstance(key, str) and key.isprintable():
+                chars.insert(cursor, key)
+                cursor += 1
+            status = ''
+    finally:
+        cursor_visibility(0)
+
+
+def cycle_choice(choices, value, direction):
+    return choices[(choices.index(value) + direction) % len(choices)]
+
+
+def keyboard_menu(screen, state):
+    """Return True to save; False to discard all changes."""
+    screen.keypad(True)
+    cursor_visibility(0)
+    selected = 0
+    top = 0
+    while True:
+        screen.erase()
+        height, width = screen.getmaxyx()
+        page = max(1, height - 5)
+        if selected < top:
+            top = selected
+        elif selected >= top + page:
+            top = selected - page + 1
+        top = max(0, min(top, max(0, len(OPTIONS) - page)))
+        draw_line(screen, 0, 'GNOME Web build configuration', curses.A_BOLD)
+        draw_line(screen, 1, 'Up/Down: select   Left/Right: change   Enter: edit')
+        for offset, (key, label, choices, _) in enumerate(OPTIONS[top:top + page]):
+            index = top + offset
+            marker = '> ' if index == selected else '  '
+            # Reserve space for the value so long labels do not hide it.
+            value = state[key] or 'inherit'
+            room = max(1, width - len(value) - 7)
+            row = marker + label[:room] + ': ' + value
+            draw_line(screen, offset + 2, row, curses.A_REVERSE if index == selected else 0)
+        draw_line(screen, height - 3, f'Option {selected + 1}/{len(OPTIONS)}')
+        draw_line(screen, height - 2, 's: save and exit   q/Esc: discard and exit')
+        screen.refresh()
+        pressed = screen.get_wch()
+        if pressed == curses.KEY_RESIZE:
+            continue
+        if pressed in ('q', 'Q', '\x1b'):
+            return False
+        if pressed in ('s', 'S'):
+            return True
+        if pressed == curses.KEY_UP:
+            selected = (selected - 1) % len(OPTIONS)
+        elif pressed == curses.KEY_DOWN:
+            selected = (selected + 1) % len(OPTIONS)
+        elif pressed == curses.KEY_HOME:
+            selected = 0
+        elif pressed == curses.KEY_END:
+            selected = len(OPTIONS) - 1
+        elif pressed == curses.KEY_PPAGE:
+            selected = max(0, selected - page)
+        elif pressed == curses.KEY_NPAGE:
+            selected = min(len(OPTIONS) - 1, selected + page)
+        elif pressed in (curses.KEY_LEFT, curses.KEY_RIGHT, '\n', '\r', curses.KEY_ENTER):
+            key, label, choices, _ = OPTIONS[selected]
+            if choices:
+                direction = -1 if pressed == curses.KEY_LEFT else 1
+                state[key] = cycle_choice(choices, state[key], direction)
+            elif pressed in ('\n', '\r', curses.KEY_ENTER):
+                state[key] = edit_text(screen, label, state[key], key)
+
+
+def menu(path, state):
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        raise ValueError('menuconfig requires an interactive terminal.')
+    if curses is None or os.environ.get('TERM', '') in ('', 'dumb'):
+        line_menu(path, state)
+        return
+
+    # Work on a copy so quitting never changes the caller's saved state.
+    draft = state.copy()
+    try:
+        saved = curses.wrapper(keyboard_menu, draft)
+    except curses.error:
+        print('Terminal does not support the full-screen menu; using numbered input.')
+        line_menu(path, state)
+        return
+    if saved:
+        save(path, draft)
+        print(f'Saved configuration: {path}')
 
 
 def main():
