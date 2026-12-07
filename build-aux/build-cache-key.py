@@ -80,10 +80,19 @@ def cache_key(args=()):
         for formula in sorted(set(os.environ.get("EPHY_HOMEBREW_FORMULAE", "").split())):
             kegs[formula] = identity(Path(prefix) / "opt" / formula)
 
+    # Use the same pkg-config command as the build, including wrapper arguments.
+    pkg_config = env["PKG_CONFIG"] or "pkg-config"
+    if Path(pkg_config).is_file():
+        pkg_config_command = [pkg_config]
+    else:
+        pkg_config_command = shlex.split(pkg_config)
+    if not pkg_config_command:
+        raise ValueError("PKG_CONFIG must specify a command")
+
     # Include actual pkg-config metadata, not just stable opt symlink spelling.
     dirs = []
     for value in (env["PKG_CONFIG_PATH"], env["PKG_CONFIG_LIBDIR"],
-                  command_output("pkg-config", "--variable=pc_path", "pkg-config")):
+                  command_output(*pkg_config_command, "--variable=pc_path", "pkg-config")):
         if value:
             dirs.extend(p for p in value.split(os.pathsep) if p)
     metadata = {}
@@ -107,7 +116,7 @@ def cache_key(args=()):
     if toolchain and Path(toolchain).is_file():
         toolchain_file = hashlib.sha256(Path(toolchain).read_bytes()).hexdigest()
 
-    data = [3, platform.system(), platform.machine(), sys.version, env, tools,
+    data = [4, platform.system(), platform.machine(), sys.version, env, tools,
             kegs, metadata, sdk, native_files, toolchain_file]
     return hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 

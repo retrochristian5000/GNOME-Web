@@ -3,6 +3,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 SPEC = importlib.util.spec_from_file_location(
     "cache_key", Path(__file__).with_name("build-cache-key.py"))
@@ -29,6 +30,14 @@ class FlagCacheTests(unittest.TestCase):
     def test_order_preserved(self):
         self.assertNotEqual(self.key("-Dc_args=-O0", "-Dc_args=-O2"),
                             self.key("-Dc_args=-O2", "-Dc_args=-O0"))
+
+    def test_pkg_config_command_is_used(self):
+        with patch.dict(cache.os.environ, {"PKG_CONFIG": "custom-pkg --mode=test"},
+                        clear=True), patch.object(cache, "command_output",
+                                                  return_value="") as command:
+            cache.cache_key()
+            command.assert_any_call("custom-pkg", "--mode=test",
+                                    "--variable=pc_path", "pkg-config")
 
     def test_environment_changes(self):
         args = ["-Db_lto=true"]

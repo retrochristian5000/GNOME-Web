@@ -200,6 +200,19 @@ configuration. Identical inputs reuse the same incremental build.
 Application-only options do not invalidate the WebKit environment
 cache. Old build directories are retained.
 
+### Build environment variable precedence
+
+The pinned Meson uses modern linker variable names (for example
+`OBJCXX_LD`) before deprecated aliases such as `OBJCPP_LD`.
+A native file's explicitly configured binary still takes precedence.
+
+For the optional WebKit CMake configuration, the launcher prepends
+`CPPFLAGS` to each C-family language's own environment flags only
+in that subprocess. Meson continues to consume `CPPFLAGS` separately,
+without duplicating the shared flags in the parent environment.
+The cache fingerprint queries the configured `PKG_CONFIG` command,
+including wrapper arguments, rather than always querying system pkg-config.
+
 ### Native C compiler seed
 
 The launcher uses `build-aux/cc.sh` before Meson configuration. The seed

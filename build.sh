@@ -130,7 +130,11 @@ if [ "$source_update" != 0 ]; then
     fi
 fi
 
-require_tools git python3 ninja pkg-config
+require_tools git python3 ninja
+# An explicit pkg-config command may be a wrapper or an absolute path.
+if [ -z "${PKG_CONFIG:-}" ]; then
+    require_tools pkg-config
+fi
 
 # Native files may specify their own compiler; leave their selection to Meson.
 seed_cc=yes
@@ -230,7 +234,14 @@ if [ "$provider" = fork ]; then
     webkit_prefix="$root/_build/webkit/$pin/$cache_key/install"
     app_build="$root/_build/webkit-fork-$pin/meson-$meson_pin/$app_cache_key"
     printf 'Building WebKitGTK at %s\n' "$pin"
-    run cmake -S "$root/$module" -B "$webkit_build" -G Ninja \
+    # CMake initializes language flags from CFLAGS/CXXFLAGS/etc., not
+    # CPPFLAGS. Apply shared preprocessor flags only to the CMake subprocess;
+    # Meson already handles CPPFLAGS independently.
+    run env CFLAGS="${CPPFLAGS:+$CPPFLAGS }${CFLAGS:-}" \
+        CXXFLAGS="${CPPFLAGS:+$CPPFLAGS }${CXXFLAGS:-}" \
+        OBJCFLAGS="${CPPFLAGS:+$CPPFLAGS }${OBJCFLAGS:-}" \
+        OBJCXXFLAGS="${CPPFLAGS:+$CPPFLAGS }${OBJCXXFLAGS:-}" \
+        cmake -S "$root/$module" -B "$webkit_build" -G Ninja \
         -DPORT=GTK -DUSE_GTK4=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DCMAKE_INSTALL_PREFIX="$webkit_prefix" -DCMAKE_INSTALL_LIBDIR=lib
     run cmake --build "$webkit_build" --parallel "$jobs"
