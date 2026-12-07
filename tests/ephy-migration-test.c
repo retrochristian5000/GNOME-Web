@@ -104,6 +104,25 @@ test_do_migration_session_state_backup (void)
   g_free (tmpdir);
 }
 
+static void
+test_migration_version_parsing (void)
+{
+  g_autofree char *tmpdir = create_test_profile_dir ();
+  g_autofree char *marker = g_build_filename (tmpdir, ".migrated", NULL);
+  const char *invalid[] = { "", "  ", "-1", "42junk", "999999999999999999999" };
+
+  g_assert_cmpint (ephy_profile_utils_get_migration_version_for_profile_dir (tmpdir), ==, 0);
+  g_assert_true (g_file_set_contents (marker, " 42\n", -1, NULL));
+  g_assert_cmpint (ephy_profile_utils_get_migration_version_for_profile_dir (tmpdir), ==, 42);
+
+  for (gsize i = 0; i < G_N_ELEMENTS (invalid); i++) {
+    g_assert_true (g_file_set_contents (marker, invalid[i], -1, NULL));
+    g_assert_cmpint (ephy_profile_utils_get_migration_version_for_profile_dir (tmpdir), ==, 0);
+  }
+
+  delete_test_profile_dir (tmpdir);
+}
+
 int
 main (int   argc,
       char *argv[])
@@ -126,6 +145,9 @@ main (int   argc,
                    test_do_migration_session_state_backup);
   g_test_add_func ("/lib/ephy-profile-utils/do_migration_invalid",
                    test_do_migration_invalid);
+
+  g_test_add_func ("/lib/ephy-profile-utils/migration_version_parsing",
+                   test_migration_version_parsing);
 
   ret = g_test_run ();
 

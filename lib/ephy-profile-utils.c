@@ -34,25 +34,19 @@ ephy_profile_utils_get_migration_version_for_profile_dir (const char *profile_di
 {
   g_autofree char *migrated_file = NULL;
   g_autofree char *contents = NULL;
-  gsize size;
-  int result = 0;
-  int latest = 0;
+  guint64 latest;
 
   migrated_file = g_build_filename (profile_directory,
                                     PROFILE_MIGRATION_FILE,
                                     NULL);
 
-  if (g_file_test (migrated_file, G_FILE_TEST_EXISTS)) {
-    g_file_get_contents (migrated_file, &contents, &size, NULL);
+  if (!g_file_get_contents (migrated_file, &contents, NULL, NULL))
+    return 0;
 
-    if (contents)
-      result = sscanf (contents, "%d", &latest);
+  if (!g_ascii_string_to_unsigned (g_strstrip (contents), 10, 0, G_MAXINT, &latest, NULL))
+    return 0;
 
-    if (result != 1)
-      latest = 0;
-  }
-
-  return latest;
+  return (int)latest;
 }
 
 int

@@ -57,6 +57,33 @@ test_ephy_string_get_hostname (void)
   }
 }
 
+static void
+test_ephy_string_to_int (void)
+{
+  gulong value = 99;
+
+  g_assert_false (ephy_string_to_int ("  ", &value));
+  g_assert_cmpuint (value, ==, 99);
+  g_assert_false (ephy_string_to_int ("12x", &value));
+  g_assert_true (ephy_string_to_int ("42 ", &value));
+  g_assert_cmpuint (value, ==, 42);
+  g_assert_true (ephy_string_to_int ("0x2a", &value));
+  g_assert_cmpuint (value, ==, 42);
+}
+
+static void
+test_ephy_string_shorten (void)
+{
+  g_autofree char *one = ephy_string_shorten ("東京", 1);
+  g_autofree char *two = ephy_string_shorten ("東京駅", 2);
+  g_autofree char *unchanged = ephy_string_shorten ("東京", 2);
+
+  g_assert_cmpstr (one, ==, "…");
+  g_assert_cmpstr (two, ==, "東…");
+  g_assert_cmpstr (unchanged, ==, "東京");
+  g_assert_true (g_utf8_validate (two, -1, NULL));
+}
+
 int
 main (int   argc,
       char *argv[])
@@ -67,6 +94,9 @@ main (int   argc,
 
   g_test_add_func ("/lib/ephy-string/get_hostname",
                    test_ephy_string_get_hostname);
+
+  g_test_add_func ("/lib/ephy-string/to_int", test_ephy_string_to_int);
+  g_test_add_func ("/lib/ephy-string/shorten", test_ephy_string_shorten);
 
   ret = g_test_run ();
 

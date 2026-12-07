@@ -34,7 +34,7 @@ gboolean
 ephy_string_to_int (const char *string,
                     gulong     *integer)
 {
-  gulong result;
+  gint64 result;
   char *parse_end;
 
   /* Check for the case of an empty string. */
@@ -43,10 +43,11 @@ ephy_string_to_int (const char *string,
 
   /* Call the standard library routine to do the conversion. */
   errno = 0;
-  result = strtol (string, &parse_end, 0);
+  result = g_ascii_strtoll (string, &parse_end, 0);
 
   /* Check that the result is in range. */
-  if (errno == ERANGE)
+  if (errno == ERANGE || parse_end == string ||
+      result < G_MINLONG || result > G_MAXLONG)
     return FALSE;
 
   /* Check that all the trailing characters are spaces. */
@@ -85,7 +86,7 @@ ephy_string_shorten (const char *str,
 {
   char *new_str;
   glong actual_length;
-  gulong bytes;
+  gsize bytes;
 
   g_assert (target_length > 0);
 
@@ -103,12 +104,12 @@ ephy_string_shorten (const char *str,
     return g_strdup (str);
 
   /* create string */
-  bytes = GPOINTER_TO_UINT (g_utf8_offset_to_pointer (str, target_length - 1) - str);
+  bytes = g_utf8_offset_to_pointer (str, target_length - 1) - str;
 
-  new_str = g_new (gchar, bytes + strlen ("…") + 1);
+  new_str = g_new (gchar, bytes + sizeof ("…"));
 
-  strncpy (new_str, str, bytes);
-  strncpy (new_str + bytes, "…", strlen ("…") + 1);
+  memcpy (new_str, str, bytes);
+  memcpy (new_str + bytes, "…", sizeof ("…"));
 
   return new_str;
 }

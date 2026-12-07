@@ -55,10 +55,10 @@ typedef struct {
 } VMA_t;
 
 typedef struct {
-  guint shared_clean;
-  guint shared_dirty;
-  guint private_clean;
-  guint private_dirty;
+  guint64 shared_clean;
+  guint64 shared_dirty;
+  guint64 private_clean;
+  guint64 private_dirty;
 } PermEntry;
 
 typedef enum {
@@ -115,13 +115,25 @@ perm_entry_free (PermEntry *entry)
   g_free (entry);
 }
 
+/* The detail regex captures decimal kilobyte counts without units.
+ * Missing or invalid fields must not reuse a previous conversion. */
+static guint64
+parse_kilobytes (const char *text)
+{
+  guint64 value = 0;
+
+  if (text && g_ascii_string_to_unsigned (text, 10, 0, G_MAXUINT64, &value, NULL))
+    return value;
+
+  return 0;
+}
+
 static void
 add_to_perm_entry (GHashTable *hash,
                    VMA_t      *entry)
 {
   const char *perms = entry->perms;
   PermEntry *value;
-  guint number;
   gboolean insert = FALSE;
 
   value = g_hash_table_lookup (hash, perms);
@@ -131,14 +143,10 @@ add_to_perm_entry (GHashTable *hash,
     insert = TRUE;
   }
 
-  sscanf (entry->shared_clean, "%u", &number);
-  value->shared_clean += number;
-  sscanf (entry->shared_dirty, "%u", &number);
-  value->shared_dirty += number;
-  sscanf (entry->private_clean, "%u", &number);
-  value->private_clean += number;
-  sscanf (entry->private_dirty, "%u", &number);
-  value->private_dirty += number;
+  value->shared_clean += parse_kilobytes (entry->shared_clean);
+  value->shared_dirty += parse_kilobytes (entry->shared_dirty);
+  value->private_clean += parse_kilobytes (entry->private_clean);
+  value->private_dirty += parse_kilobytes (entry->private_dirty);
 
   if (insert)
     g_hash_table_insert (hash, g_strdup (perms), value);
@@ -150,7 +158,7 @@ add_to_totals (PermEntry *entry,
 {
   totals->shared_clean += entry->shared_clean;
   totals->shared_dirty += entry->shared_dirty;
-  totals->private_dirty += entry->private_dirty;
+  totals->private_clean += entry->private_clean;
   totals->private_dirty += entry->private_dirty;
 }
 
@@ -167,35 +175,35 @@ print_vma_table (GString    *str,
   g_string_append (str, "<tbody><tr><td></td><td>Clean</td><td>Dirty</td><td>Clean</td><td>Dirty</td><td></td></tr>");
   pentry = g_hash_table_lookup (hash, "r-xp");
   if (pentry) {
-    g_string_append_printf (str, "<tbody><tr><td>r-xp</td><td>%u</td><td>%u</td><td>%u</td><td>%u</td><td>Code</td></tr>",
+    g_string_append_printf (str, "<tbody><tr><td>r-xp</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>Code</td></tr>",
                             pentry->shared_clean, pentry->shared_dirty, pentry->private_clean, pentry->private_dirty);
     add_to_totals (pentry, &totals);
   }
   pentry = g_hash_table_lookup (hash, "rw-p");
   if (pentry) {
-    g_string_append_printf (str, "<tbody><tr><td>rw-p</td><td>%u</td><td>%u</td><td>%u</td><td>%u</td><td>Data</td></tr>",
+    g_string_append_printf (str, "<tbody><tr><td>rw-p</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>Data</td></tr>",
                             pentry->shared_clean, pentry->shared_dirty, pentry->private_clean, pentry->private_dirty);
     add_to_totals (pentry, &totals);
   }
   pentry = g_hash_table_lookup (hash, "r--p");
   if (pentry) {
-    g_string_append_printf (str, "<tbody><tr><td>r--p</td><td>%u</td><td>%u</td><td>%u</td><td>%u</td><td>Read-only Data</td></tr>",
+    g_string_append_printf (str, "<tbody><tr><td>r--p</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>Read-only Data</td></tr>",
                             pentry->shared_clean, pentry->shared_dirty, pentry->private_clean, pentry->private_dirty);
     add_to_totals (pentry, &totals);
   }
   pentry = g_hash_table_lookup (hash, "---p");
   if (pentry) {
-    g_string_append_printf (str, "<tbody><tr><td>---p</td><td>%u</td><td>%u</td><td>%u</td><td>%u</td><td></td></tr>",
+    g_string_append_printf (str, "<tbody><tr><td>---p</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td></td></tr>",
                             pentry->shared_clean, pentry->shared_dirty, pentry->private_clean, pentry->private_dirty);
     add_to_totals (pentry, &totals);
   }
   pentry = g_hash_table_lookup (hash, "r--s");
   if (pentry) {
-    g_string_append_printf (str, "<tbody><tr><td>r--s</td><td>%u</td><td>%u</td><td>%u</td><td>%u</td><td></td></tr>",
+    g_string_append_printf (str, "<tbody><tr><td>r--s</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td>%" G_GUINT64_FORMAT "</td><td></td></tr>",
                             pentry->shared_clean, pentry->shared_dirty, pentry->private_clean, pentry->private_dirty);
     add_to_totals (pentry, &totals);
   }
-  g_string_append_printf (str, "<tbody><tr><td>Total:</td><td>%u kB</td><td>%u kB</td><td>%u kB</td><td>%u kB</td><td></td></tr>",
+  g_string_append_printf (str, "<tbody><tr><td>Total:</td><td>%" G_GUINT64_FORMAT " kB</td><td>%" G_GUINT64_FORMAT " kB</td><td>%" G_GUINT64_FORMAT " kB</td><td>%" G_GUINT64_FORMAT " kB</td><td></td></tr>",
                           totals.shared_clean, totals.shared_dirty, totals.private_clean, totals.private_dirty);
   g_string_append (str, "</table>");
 }
@@ -223,9 +231,9 @@ ephy_smaps_pid_to_html (EphySMaps   *smaps,
   stream = g_file_read (file, NULL, &error);
   g_object_unref (file);
 
-  if (error && error->code == G_IO_ERROR_NOT_FOUND) {
-    /* This is not GNU/Linux, do nothing. */
-    g_error_free (error);
+  if (!stream) {
+    /* The process may have exited, or smaps may not be readable. */
+    g_clear_error (&error);
     return;
   }
 
