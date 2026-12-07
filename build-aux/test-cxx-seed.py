@@ -89,6 +89,7 @@ class CxxSeedTests(unittest.TestCase):
         env["PATH"] = str(python.parent) + os.pathsep + os.defpath
         shell = shutil.which("sh", path=os.defpath)
         cases = (("cxx.sh", (), "--cxx"),
+                 ("objc.sh", (), "--objc"),
                  ("objcxx.sh", (), "--objcxx"),
                  ("cxx.sh", ("--objcxx",), "--objcxx"))
         for script, args, expected in cases:

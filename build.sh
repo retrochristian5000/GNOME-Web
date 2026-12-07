@@ -155,6 +155,12 @@ if [ "$seed_cc" = yes ]; then
             printf 'Warning: optional C++ seed failed; continuing.\n' >&2
         fi
     fi
+    # The Darwin desktop backend requires Objective-C even when ARC is off.
+    if [ "$(uname -s)" = Darwin ]; then
+        OBJC=$(run sh "$root/build-aux/objc.sh") || fail 'Objective-C compiler seed failed.'
+        export OBJC
+        printf 'Objective-C compiler: %s\n' "$OBJC"
+    fi
     # Objective-C++ has its own environment and .mm compiler/linker probe.
     if [ "$(uname -s)" = Darwin ]; then
         if selected_objcpp=$(run sh "$root/build-aux/objcxx.sh"); then

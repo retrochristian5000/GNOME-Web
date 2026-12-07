@@ -212,6 +212,22 @@ builds try it without making C++ mandatory unless CXX is explicit.
 Run the seed independently with
 `sh build-aux/homebrew-env.sh sh build-aux/cxx.sh`.
 
+### Native Objective-C compiler seed
+
+On Darwin, `build-aux/objc.sh` independently validates a real .m source
+against Foundation using `OBJC`, `CPPFLAGS`, `OBJCFLAGS` and `LDFLAGS`.
+It honors explicit OBJC commands, including wrappers, without silently
+substituting another compiler on failure. Otherwise the selected CC is
+tried as a candidate before native driver discovery. C++ and
+Objective-C++ flags are not used. The native Darwin desktop backend
+requires a working Objective-C compiler even with ARC disabled.
+The launcher exports OBJC before calculating the existing cache key;
+explicit Meson native files retain compiler selection.
+
+Run the seed independently with
+`sh build-aux/homebrew-env.sh sh build-aux/objc.sh`.
+The probe never executes the compiled program. Meson checks ARC separately.
+
 ### Native Objective-C++ compiler seed
 
 On Darwin, `build-aux/objcxx.sh` independently probes a real .mm source

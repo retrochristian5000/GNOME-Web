@@ -14,6 +14,7 @@ import tempfile
 MODES = {
     "c": ("CC", "C", "seed.c", ("CPPFLAGS", "CFLAGS")),
     "cxx": ("CXX", "C++", "seed.cpp", ("CPPFLAGS", "CXXFLAGS")),
+    "objc": ("OBJC", "Objective-C", "seed.m", ("CPPFLAGS", "OBJCFLAGS")),
     "objcxx": ("OBJCXX", "Objective-C++", "seed.mm", ("CPPFLAGS", "OBJCXXFLAGS")),
 }
 
@@ -26,6 +27,18 @@ int main() {
     std::string value("C++ seed");
     std::cout << value;
     return 0;
+}
+"""
+
+OBJC_SOURCE = """#if !defined(__OBJC__) || defined(__cplusplus)
+#error Expected an Objective-C frontend, not Objective-C++
+#endif
+#import <Foundation/Foundation.h>
+int main(void) {
+    @autoreleasepool {
+        NSString *text = [NSString stringWithUTF8String:"Objective-C seed"];
+        return text == nil;
+    }
 }
 """
 
@@ -68,11 +81,12 @@ def candidates(mode="c"):
         yield words, explicit
         return
 
-    cxx = mode != "c"
+    cxx = mode in ("cxx", "objcxx")
     seen = set()
-    if mode == "objcxx" and os.environ.get("CXX"):
-        # Reuse CXX only after proving it can compile and link an actual .mm file.
-        display = os.environ["CXX"]
+    sibling_variable = {"objc": "CC", "objcxx": "CXX"}.get(mode)
+    if sibling_variable and os.environ.get(sibling_variable):
+        # A sibling driver is only a candidate; prove the actual .m/.mm frontend.
+        display = os.environ[sibling_variable]
         words = shlex.split(display)
         if words:
             seen.add(tuple(words))
@@ -113,13 +127,13 @@ def probe(words, directory, mode="c"):
     source = directory / filename
     output = directory / "seed"
     sources = {"c": "#include <stddef.h>\nint main(void) { return 0; }\n",
-               "cxx": CXX_SOURCE, "objcxx": OBJCXX_SOURCE}
+               "cxx": CXX_SOURCE, "objc": OBJC_SOURCE, "objcxx": OBJCXX_SOURCE}
     source.write_text(sources[mode], encoding="utf-8")
     flags = []
     for variable in flag_variables:
         flags.extend(shlex.split(os.environ.get(variable, "")))
     link_flags = shlex.split(os.environ.get("LDFLAGS", ""))
-    if mode == "objcxx":
+    if mode in ("objc", "objcxx"):
         link_flags.extend(("-framework", "Foundation"))
     try:
         result = subprocess.run(
@@ -136,13 +150,13 @@ def probe(words, directory, mode="c"):
 
 
 def main():
-    mode = {"--cxx": "cxx", "--objcxx": "objcxx"}.get(sys.argv[1], "") if len(sys.argv) == 2 else "c" if len(sys.argv) == 1 else ""
+    mode = {"--cxx": "cxx", "--objc": "objc", "--objcxx": "objcxx"}.get(sys.argv[1], "") if len(sys.argv) == 2 else "c" if len(sys.argv) == 1 else ""
     if not mode:
-        print("Usage: cc-seed.py [--cxx|--objcxx]", file=sys.stderr)
+        print("Usage: cc-seed.py [--cxx|--objc|--objcxx]", file=sys.stderr)
         return 2
     variable, label, _, _ = MODES[mode]
-    if mode == "objcxx" and platform.system() != "Darwin":
-        print("Objective-C++ Foundation seed requires Darwin.", file=sys.stderr)
+    if mode in ("objc", "objcxx") and platform.system() != "Darwin":
+        print(f"{label} Foundation seed requires Darwin.", file=sys.stderr)
         return 1
     try:
         with tempfile.TemporaryDirectory(prefix="ephy-" + mode + "-") as tmp:
