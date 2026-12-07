@@ -34,6 +34,7 @@ OPTIONS = (
     ('legacy-git', 'Legacy libgit2 backend', FEATURE, 'inherit'),
     ('prefix', 'GNOME Web installation prefix (empty = inherit)', None, ''),
     ('objc-arc', 'Objective-C automatic reference counting (Darwin)', FEATURE, 'inherit'),
+    ('objcpp-arc', 'Objective-C++ automatic reference counting (Darwin)', FEATURE, 'inherit'),
 )
 
 

@@ -186,6 +186,23 @@ When a new cache is selected, specify any non-default Meson options again
 (or use saved menuconfig settings). Explicit caller environment paths retain
 precedence.
 
+### Objective-C and Objective-C++ ARC
+
+On Darwin, the `objc-arc` (.m) and `objcpp-arc` (.mm) Meson feature
+options independently default to `auto`. Each compiler is probed using
+its own frontend and the target Apple frameworks. Use `enabled` to
+require working ARC support or `disabled` to opt out. For example:
+
+```sh
+./build.sh -- -Dobjc-arc=enabled -Dobjcpp-arc=enabled
+```
+
+The Objective-C++ compiler is optional in automatic mode. The settings
+are also available in menuconfig. An ARC-only Objective-C++ regression
+target checks the actual .mm compiler flags when unit tests are enabled.
+These flags affect GNOME Web sources only, not the separate WebKit CMake
+build; WebKit retains its own ARC and non-ARC source configuration.
+
 ### Homebrew discovery on macOS
 
 For a native macOS build, an optional environment helper makes existing Homebrew

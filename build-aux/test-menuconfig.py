@@ -78,7 +78,7 @@ class KeyboardTests(unittest.TestCase):
     def test_scrolling_and_discard(self):
         screen = FakeScreen([self.c.KEY_END, self.c.KEY_RIGHT, "q"], (8, 32))
         self.assertFalse(menu.keyboard_menu(screen, self.state))
-        self.assertEqual(self.state["objc-arc"], "auto")
+        self.assertEqual(self.state["objcpp-arc"], "auto")
 
 
 if __name__ == "__main__":

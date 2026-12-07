@@ -81,3 +81,9 @@ option('objc-arc',
   value: 'auto',
   description: 'Enable automatic reference counting for the native Darwin Objective-C backend'
 )
+
+option('objcpp-arc',
+  type: 'feature',
+  value: 'auto',
+  description: 'Enable automatic reference counting for native Darwin Objective-C++ sources'
+)

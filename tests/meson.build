@@ -9,6 +9,14 @@ envs.prepend('PATH', join_paths(meson.project_build_root(), 'src'))
 test_cargs = ['-UG_DISABLE_ASSERT']
 
 if get_option('unit_tests').allowed()
+  if have_objcpp_arc
+    objcpp_arc_test = executable('test-ephy-objcpp-arc',
+      'ephy-objcpp-arc-test.mm',
+      dependencies: [config_h, desktop_dep],
+    )
+    test('Objective-C++ ARC mode and ownership', objcpp_arc_test)
+  endif
+
   if php_diagnostics.allowed()
     php_for_tests = find_program('php', native: true, required: false)
     if php_for_tests.found()

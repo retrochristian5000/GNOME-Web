@@ -200,10 +200,13 @@ endif
 have_xdg_portal = host_machine.system() != 'darwin'
 conf.set10('HAVE_XDG_PORTAL', have_xdg_portal)
 objc_arc_option = get_option('objc-arc')
+objcpp_arc_option = get_option('objcpp-arc')
 have_objc_arc = false
+have_objcpp_arc = false
+have_objcpp = false
 if have_xdg_portal
-  if objc_arc_option.enabled()
-    error('Objective-C ARC requires the native Darwin backend')
+  if objc_arc_option.enabled() or objcpp_arc_option.enabled()
+    error('Objective-C/Objective-C++ ARC requires the native Darwin backend')
   endif
   desktop_dep = dependency('libportal-gtk4', version: '>= 0.6')
 else
@@ -248,8 +251,52 @@ int main(void)
     '-Wno-missing-field-initializers',
   ])
   add_project_arguments(objc_warning_flags, language: 'objc', native: false)
+
+  # .mm files use a separate frontend and runtime mode from .m files.
+  # Do not require a C++ compiler on otherwise C/Objective-C-only builds.
+  have_objcpp = add_languages('objcpp', native: false, required: objcpp_arc_option.enabled())
+  if have_objcpp
+    objcpp = meson.get_compiler('objcpp', native: false)
+    objcpp_arc_test = '''
+#ifndef __cplusplus
+#error Objective-C++ frontend is required
+#endif
+#ifndef __has_feature
+#define __has_feature(x) 0
+#endif
+#if !__has_feature(objc_arc)
+#error Objective-C++ ARC is not enabled
+#endif
+#import <Foundation/Foundation.h>
+
+struct Owner {
+  NSObject *object;
+};
+
+int main()
+{
+  @autoreleasepool {
+    Owner owner { [[NSObject alloc] init] };
+    return owner.object == nil;
+  }
+}
+'''
+    if objcpp_arc_option.allowed()
+      have_objcpp_arc = objcpp.links(objcpp_arc_test, args: ['-fobjc-arc'],
+                                    dependencies: desktop_dep,
+                                    name: 'Objective-C++ automatic reference counting')
+    endif
+    if have_objcpp_arc
+      add_project_arguments('-fobjc-arc', language: 'objcpp', native: false)
+    elif objcpp_arc_option.enabled()
+      error('Objective-C++ ARC was required but the target compiler/runtime probe failed')
+    elif objcpp_arc_option.disabled() and objcpp.has_argument('-fno-objc-arc')
+      add_project_arguments('-fno-objc-arc', language: 'objcpp', native: false)
+    endif
+  endif
 endif
 conf.set10('EPHY_OBJC_ARC', have_objc_arc)
+conf.set10('EPHY_OBJCPP_ARC', have_objcpp_arc)
 # Password generation needs a cryptographic RNG, not Linux password policy.
 use_native_password_generator = host_machine.system() == 'darwin'
 conf.set10('USE_NATIVE_PASSWORD_GENERATOR', use_native_password_generator)
@@ -386,6 +433,9 @@ add_project_arguments(cflags,
 summary({
   'Objective-C ARC requested': objc_arc_option,
   'Objective-C ARC active': have_objc_arc,
+  'Objective-C++ ARC requested': objcpp_arc_option,
+  'Objective-C++ compiler available': have_objcpp,
+  'Objective-C++ ARC active': have_objcpp_arc,
   'C project flags': cflags,
   'Developer mode': developer_mode,
   'Tech Preview': tech_preview,
